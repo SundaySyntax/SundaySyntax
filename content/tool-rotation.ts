@@ -420,10 +420,16 @@ export const assignments: Record<string, string[]> = {
   "how-web-browsers-work": ["html-minifier", "css-minifier", "javascript-minifier", "favicon-generator", "open-graph-preview"],
   "how-neural-networks-learn": ["gradient-maker", "fraction-calculator", "percentage-increase-decrease-calculator", "image-to-text", "color-converter"],
   "recursion-and-dynamic-programming": ["compound-interest-calculator", "half-life-calculator", "ratio-calculator", "number-to-words", "roman-numeral-converter"],
+  "how-the-cloud-works": ["website-status-checker", "ping-port-checker", "asn-lookup", "domain-age-checker", "speed-test"],
+  "how-apis-work": ["json-validator", "json-schema-generator", "curl-to-code-converter", "url-parser", "graphql-formatter"],
+  "sorting-algorithms-explained": ["random-name-picker", "dice-and-coin", "wheel-spinner", "find-and-replace", "csv-to-excel"],
+  "how-passwords-are-stored": ["basic-auth-header-generator", "exif-viewer-remover", "protect-pdf", "unlock-pdf", "username-generator"],
+  "how-large-language-models-work": ["paraphrasing-tool", "grammar-checker", "plagiarism-checker", "lorem-ipsum-generator", "text-repeater"],
+  "how-file-systems-work": ["organize-pdf", "pdf-metadata-editor", "merge-pdf", "split-pdf", "compare-pdf"],
 };
 
 /** Index into ALL_TOOLS where the next rotation fill should start. */
-export const rotationCursor = 90;
+export const rotationCursor = 120;
 
 export const usedToolSlugs = new Set(Object.values(assignments).flat());
 

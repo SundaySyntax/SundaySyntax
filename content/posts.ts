@@ -16,6 +16,12 @@ import HowVersionControlWorks from './posts/how-version-control-works.mdx';
 import HowWebBrowsersWork from './posts/how-web-browsers-work.mdx';
 import HowNeuralNetworksLearn from './posts/how-neural-networks-learn.mdx';
 import RecursionAndDynamicProgramming from './posts/recursion-and-dynamic-programming.mdx';
+import HowTheCloudWorks from './posts/how-the-cloud-works.mdx';
+import HowApisWork from './posts/how-apis-work.mdx';
+import SortingAlgorithmsExplained from './posts/sorting-algorithms-explained.mdx';
+import HowPasswordsAreStored from './posts/how-passwords-are-stored.mdx';
+import HowLargeLanguageModelsWork from './posts/how-large-language-models-work.mdx';
+import HowFileSystemsWork from './posts/how-file-systems-work.mdx';
 
 export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
 
@@ -180,6 +186,54 @@ export const posts: Post[] = [
     description: 'CAP theorem, replication, Raft and queues — how many unreliable machines act like one reliable system.',
     category: 'Systems', date: '2026-11-24', readTime: 14, author: 'Sunday Syntax Editors',
     authorInitials: 'SS', image: '/images/distributed-systems-explained.jpg', popular: 87, Content: DistributedSystemsExplained,
+  },
+  {
+    slug: 'how-the-cloud-works',
+    tags: ['cloud', 'virtual machines', 'containers', 'kubernetes'],
+    title: "How the Cloud Works: Virtual Machines, Containers and Someone Else's Computer",
+    description: 'Data centres, hypervisors, containers and elasticity — what renting computing by the second really means.',
+    category: 'Systems', date: '2027-01-03', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-the-cloud-works.jpg', popular: 93, Content: HowTheCloudWorks,
+  },
+  {
+    slug: 'how-apis-work',
+    tags: ['apis', 'rest', 'http', 'json'],
+    title: 'How APIs Work: Requests, Responses and the Glue of the Internet',
+    description: 'Requests, responses, status codes, OAuth and rate limits — how software talks to software.',
+    category: 'Internet', date: '2027-01-04', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-apis-work.jpg', popular: 94, Content: HowApisWork,
+  },
+  {
+    slug: 'sorting-algorithms-explained',
+    tags: ['sorting', 'algorithms', 'big-o', 'timsort'],
+    title: 'Sorting Algorithms Explained: From Bubble Sort to the Algorithms Inside Your Phone',
+    description: 'Bubble, merge, quick and heap sort, the n log n barrier, and the hybrids your phone actually runs.',
+    category: 'Algorithms', date: '2027-01-05', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/sorting-algorithms-explained.jpg', popular: 91, Content: SortingAlgorithmsExplained,
+  },
+  {
+    slug: 'how-passwords-are-stored',
+    tags: ['passwords', 'hashing', 'argon2', 'security'],
+    title: 'How Passwords Are Stored: Hashing, Salting and Why Plain Text Is a Crime',
+    description: 'Salts, bcrypt, Argon2 and GPU cracking — how good systems store passwords they cannot read.',
+    category: 'Security', date: '2027-01-06', readTime: 13, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-passwords-are-stored.jpg', popular: 96, Content: HowPasswordsAreStored,
+  },
+  {
+    slug: 'how-large-language-models-work',
+    tags: ['llm', 'transformers', 'attention', 'ai'],
+    title: 'How Large Language Models Work: Tokens, Attention and Prediction',
+    description: 'Tokens, attention, pretraining and sampling — the machinery behind chatbots, and its limits.',
+    category: 'Data & AI', date: '2027-01-07', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-large-language-models-work.jpg', popular: 99, Content: HowLargeLanguageModelsWork,
+  },
+  {
+    slug: 'how-file-systems-work',
+    tags: ['file systems', 'inodes', 'storage', 'ssd'],
+    title: 'How File Systems Work: Inodes, Journals and Where Your Files Really Live',
+    description: 'Blocks, inodes, journals and TRIM — where your files actually live and why deletion is not erasure.',
+    category: 'Foundations', date: '2027-01-08', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-file-systems-work.jpg', popular: 90, Content: HowFileSystemsWork,
   },
 ];
 

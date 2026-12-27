@@ -1,0 +1,125 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Large Language Models Work: Tokens, Attention and Prediction
+
+When a student in Nairobi asks a chatbot to explain photosynthesis in simple English, or a nurse in Manila drafts a discharge summary with an AI assistant, the system behind the reply is doing something surprisingly narrow. It is predicting, one piece at a time, what text is most likely to come next. It has no diary of experiences, no eyes on the room, and no private intention to be helpful. What it has is an enormous statistical model of how language fits together, learned from reading a substantial fraction of the text humanity has put online.
+
+That narrow mechanism, scaled up far enough, produces behaviour that feels broad: answering questions, writing code, translating between languages, summarising contracts. Understanding a large language model, or LLM, means following the chain from raw text to tokens, from tokens to vectors, from vectors through a transformer network, and finally to a probability distribution over the next token. This article walks that chain, then looks at how such models are trained, tuned, sampled from, and where they reliably fail.
+
+<StatRow stats={[{value: '2017', label: 'year the transformer architecture was published'}, {value: '175 billion', label: 'parameters in GPT-3, released in 2020'}, {value: '~4 characters', label: 'of English text in an average token'}, {value: '1 million+', label: 'tokens in the largest context windows'}]} />
+
+## The one job: predict the next token
+
+A language model assigns probabilities to sequences of text. Given everything written so far, it estimates how likely each possible continuation is. "The capital of France is" should be followed by "Paris" with high probability; "The capital of France is" followed by "banana" should be very unlikely. Training adjusts the model until its probabilities match, as closely as possible, the patterns in real text. Generation is then just repeated prediction: pick a token, append it, predict again.
+
+This is called autoregressive generation, because the model's own output becomes its next input. Everything an LLM does, from writing a sonnet to debugging Python, is this loop running at speed. The surprise of the last several years is not that the loop works, but how much capability falls out of it when the model, the data, and the compute are all scaled together. To predict the next word of a physics textbook well, a model must implicitly learn a great deal of physics. To predict the next line of a legal contract, it must absorb legal conventions. Prediction turns out to be a demanding teacher.
+
+<KeyIdea title="The central idea">
+A large language model is a next-token predictor trained on vast amounts of text. Its apparent knowledge and reasoning are side effects of learning to predict well, not separate modules bolted on afterwards.
+</KeyIdea>
+
+## Tokenisation: chopping text into pieces
+
+Models do not read characters or whole words. They read tokens, chunks of text produced by a tokeniser. Most modern tokenisers use byte-pair encoding, an algorithm from 1994 data compression that was adapted for language models. It starts with individual bytes or characters, then repeatedly merges the most frequent adjacent pair into a new unit. After tens of thousands of merges, common words become single tokens, rare words split into familiar pieces, and any text at all, in any language, can be represented.
+
+In English, a token averages about four characters, so "unbelievable" might be three tokens while "the" is one. Numbers are often split digit by digit or into small groups, which is one reason arithmetic can be awkward for models: the number 1,234 may not be a single unit the model can reason about. Tokenisation also explains some classic LLM blind spots. Asking how many letters are in a word, or to reverse a string, is hard when the model never sees individual letters, only merged chunks. A person in São Paulo writing Portuguese, or a farmer in Punjab writing Punjabi in Gurmukhi script, will typically use more tokens per sentence than an English writer, because tokenisers are trained mostly on English-heavy data. That means higher cost, slower responses, and effectively shorter memory for many of the world's languages, an equity issue built into the very first step.
+
+The vocabulary, the set of possible tokens, is typically between 30,000 and 200,000 entries. Every token has an ID number, and the text fed to the model is simply a list of those IDs. Nothing about spelling, sound, or meaning is present yet. That comes next.
+
+## Embeddings: giving tokens a geometry
+
+Each token ID is looked up in a large table, the embedding matrix, which returns a vector: a list of perhaps 4,096 or 12,288 numbers. This vector is the model's internal representation of the token. During training, these vectors are adjusted so that tokens used in similar contexts end up with similar vectors. "King" and "queen" land near each other; "river" sits near "stream" and far from "invoice". Meaning becomes geometry: distance and direction in a high-dimensional space.
+
+Position matters too. "Dog bites man" and "man bites dog" contain the same tokens, so the model needs to know where each token sits in the sequence. Early transformers added a positional encoding vector to each embedding. Many current models use rotary position embeddings, known as RoPE, which rotate pairs of dimensions by an angle that depends on position, letting the model sense relative distance between tokens elegantly. Either way, by the time text enters the main network, each token is a vector carrying both what it is and where it is.
+
+## The transformer and attention
+
+The engine of every modern LLM is the transformer, introduced in the 2017 paper "Attention Is All You Need" by Ashish Vaswani and colleagues at Google. Before transformers, sequence models processed text step by step, struggling to connect a word to another word far away. A pronoun near the end of a long paragraph might refer to a person named at the start, and older architectures often lost that thread. The transformer removed the bottleneck by letting every token look directly at every other token.
+
+That looking is the attention mechanism. For each token, the model computes three vectors: a query, a key, and a value. The query expresses what this token is looking for; the key expresses what each token offers; the value is the information a token passes on if attended to. Attention scores come from comparing queries with keys, scaling, and passing through softmax so the scores for each token sum to one. Each token's new representation is then a weighted blend of all the values, weighted by those scores. In the sentence "The trophy does not fit in the suitcase because it is too big", attention lets "it" draw heavily on "trophy" rather than "suitcase", resolving the reference through learned patterns rather than rules.
+
+Real models run many attention heads in parallel, each free to specialise: one head may track grammatical subjects, another may copy names, another may attend to the previous token. Between attention layers sit feed-forward networks, applied to each token independently, which store much of the model's factual knowledge in their weights. Residual connections and layer normalisation keep signals stable across dozens of layers. A frontier model may stack 80 or more such layers, each refining the token representations, so that by the final layer the vector at the last position encodes a rich summary of the whole context, ready to predict what comes next.
+
+<Callout title="Why attention changed everything" tone="green">
+Attention gives every token a direct path to every other token, no matter the distance. That single design choice made long-range context usable and, just as importantly, made training highly parallel on GPUs, because all positions can be processed at once instead of one step at a time.
+</Callout>
+
+## Pretraining: reading the internet, with corrections
+
+Pretraining is where the model acquires most of what it knows. The training data is a carefully filtered mixture: web pages, books, academic papers, code repositories, encyclopaedias, and more, often amounting to many trillions of tokens. The task is self-supervised, meaning the labels come from the text itself. At every position, the model predicts the next token; the correct answer is simply the token that actually follows. Cross-entropy loss measures how surprised the model was by the truth, and backpropagation adjusts billions of parameters to reduce that surprise.
+
+Because every position in a document provides a training signal, pretraining is extraordinarily data-efficient compared with hand-labelled tasks. It is also extraordinarily compute-hungry. Training a frontier model can require tens of thousands of GPUs running for months, with electricity bills and hardware costs that only a handful of organisations worldwide can sustain. Researchers in universities from Accra to Hanoi therefore mostly study, adapt, and evaluate models rather than pretrain frontier ones from scratch.
+
+The payoff follows scaling laws, regular relationships showing that loss falls predictably as parameters, data, and compute grow. The Chinchilla study from DeepMind in 2022 showed that many models had been undertrained for their size, and that for a fixed compute budget, model size and token count should grow roughly together, around twenty training tokens per parameter. These laws let labs plan expensive runs with unusual confidence, though they predict average loss, not the emergence of any specific skill.
+
+## From base model to assistant: fine-tuning and RLHF
+
+A freshly pretrained model, called a base model, is a text completer, not an assistant. Prompt it with a question and it might continue with more questions, because that is what documents full of questions look like. Turning it into something that answers helpfully takes further stages.
+
+First comes supervised fine-tuning: the model is trained on curated examples of instructions and good responses, often written or edited by people. This teaches format and intent: questions get answers, requests get compliance or a polite refusal. Then comes preference tuning, most famously reinforcement learning from human feedback, RLHF. Human raters compare pairs of model responses and pick the better one; those choices train a reward model that scores responses; the language model is then optimised against that reward while being penalised for drifting too far from its earlier behaviour. Newer methods such as direct preference optimisation, DPO, simplify this pipeline by learning from preference pairs directly, without a separate reward model.
+
+This tuning stage is where a model's personality, caution, and refusal behaviour largely come from. It is also where values enter: raters' judgements about what counts as helpful, honest, or safe shape the final product. A model tuned by one company may answer a contested question differently from another's, not because their pretraining data differed greatly, but because their preference data did. When a teacher in Jakarta or a journalist in Warsaw finds an assistant evasive or opinionated, they are usually meeting the tuning, not the base model.
+
+<StepList steps={[{title: 'Pretrain', body: 'Train on trillions of tokens of text to predict the next token, building general language ability and knowledge.'}, {title: 'Supervised fine-tuning', body: 'Train on curated instruction and response examples so the model follows requests in a helpful format.'}, {title: 'Preference tuning', body: 'Use human comparisons of responses, via RLHF or DPO, to favour answers people judge better and safer.'}, {title: 'Evaluate and red-team', body: 'Test capability, bias, and failure modes; probe for unsafe outputs before release.'}, {title: 'Deploy and monitor', body: 'Serve the model, watch real usage, and feed failures back into the next training round.'}]} />
+
+## Inference: sampling, temperature, and speed
+
+When you use a model, the process is called inference. The prompt is tokenised, run through the network, and the final layer produces a score, a logit, for every token in the vocabulary. Softmax converts those scores into probabilities. Then a sampling strategy chooses the next token, and the loop repeats.
+
+Always choosing the most probable token, greedy decoding, sounds safe but often produces bland, repetitive text. Sampling introduces controlled randomness. Temperature rescales the probabilities: low temperature sharpens them toward the favourite, high temperature flattens them so unlikely tokens get a chance. Top-p, or nucleus sampling, restricts choices to the smallest set of tokens whose cumulative probability reaches a threshold such as 0.9. A developer in Berlin generating product descriptions might use low temperature for consistency; a novelist in Buenos Aires brainstorming dialogue might raise it for surprise. The model is the same; the sampling settings change its character.
+
+Inference has its own engineering. Generating each token requires a full pass through the network, but attention keys and values for earlier tokens can be cached, the KV cache, so they are not recomputed. The first token is the slowest, because the whole prompt must be processed; after that, tokens stream out one by one, which is why chatbots appear to type. Cost scales with tokens in and tokens out, which loops back to tokenisation: languages that tokenise inefficiently literally cost more to use.
+
+## Context windows: how much the model can see
+
+The context window is the maximum number of tokens the model can consider at once, prompt and reply combined. Early GPT models handled about a thousand tokens; recent models handle hundreds of thousands, and some claim a million or more. A large window lets a lawyer in Toronto paste an entire contract, or a programmer include a whole codebase module, and ask questions about it.
+
+Bigger is not automatically better. Attention cost grows with the square of sequence length in the standard design, so long contexts are expensive, and various approximations and architectural tricks exist to tame that cost. Models also use long contexts unevenly: information buried in the middle of a very long prompt is sometimes retrieved less reliably than information at the start or end, a pattern researchers call "lost in the middle". And when a conversation exceeds the window, older tokens must be dropped or summarised, which is why a chatbot can forget what was said an hour ago. The context window is the model's entire working memory. Anything outside it, for that conversation, does not exist.
+
+<Callout title="A practical consequence" tone="orange">
+Because the model only sees what is in its context window, pasting the relevant document into the prompt usually beats hoping the model remembers it from training. Retrieval-augmented generation, or RAG, automates this: search a database first, then put the best passages into the context before asking.
+</Callout>
+
+## Hallucination and other limits
+
+LLMs sometimes state falsehoods fluently and confidently, a failure called hallucination. The mechanism makes this unsurprising. The model is optimised to produce plausible text, not verified text. When it does not know a fact, the most probable continuation may still be a smooth, specific-sounding answer, complete with invented citations, dates, or case law. Lawyers in several countries have been sanctioned for filing briefs with fabricated references generated this way. Preference tuning reduces hallucination but cannot remove it, because raters often reward confident, complete answers, and because the underlying objective never directly checks truth.
+
+Other limits follow from the design. Knowledge is frozen at a training cutoff date, so recent events are unknown unless supplied in context or via tools. Reasoning over many steps can derail, because each generated token conditions the next and early mistakes compound; asking the model to work step by step, chain-of-thought prompting, helps by giving it room to compute in text. Biases in training data, about gender, nationality, profession, and much else, can surface in outputs. And the model has no persistent memory between conversations unless the product around it stores and reinserts one.
+
+<PullQuote cite="A useful mental model">
+An LLM is best treated as an extremely well-read improviser: fluent, fast, and often right, but with no internal alarm that rings when it is making something up. Verification is the user's job.
+</PullQuote>
+
+## How models are evaluated
+
+Measuring a model is harder than it looks. Benchmarks such as MMLU, a set of multiple-choice questions across 57 subjects, GSM8K for grade-school maths word problems, and HumanEval for code generation give comparable scores, and leaderboards track them eagerly. But benchmarks leak into training data, saturate as models master their style, and measure narrow skills. A model can ace examinations and still fail at a messy real task, like following a hospital's discharge procedure in Lusaka where the forms, language, and constraints differ from anything in a test set.
+
+Serious evaluation therefore mixes methods: held-out benchmarks, human preference comparisons in blind A/B tests, task-specific trials with the actual users, and red-teaming, where specialists deliberately try to make the model produce harmful or wrong output. Perplexity, the exponentiated average loss, remains a clean measure of prediction quality, but it says little about helpfulness. The honest summary of any model claim is a question: evaluated on what, by whom, and compared with which alternative?
+
+<CompareTable head={['Stage', 'What happens', 'What it mainly determines']} rows={[['Pretraining', 'Next-token prediction on trillions of tokens', 'Knowledge, fluency, raw capability'], ['Fine-tuning', 'Training on instruction and response examples', 'Format, instruction following'], ['Preference tuning', 'Learning from human comparisons of outputs', 'Tone, caution, refusal behaviour'], ['Inference', 'Sampling tokens one at a time from probabilities', 'Variety, speed, cost per answer']]} />
+
+## Where this leaves us
+
+A large language model is not a database, not a search engine, and not a mind. It is a vast, layered pattern-matcher that turns tokens into vectors, lets those vectors attend to one another, and bets, token by token, on what text comes next. Trained at enormous scale and then tuned toward human preferences, that bet becomes useful enough to draft, translate, summarise, and code alongside hundreds of millions of people.
+
+Using these systems well means keeping the mechanism in view. Give them the facts they need in context. Ask for steps when reasoning matters. Check anything that carries consequences. And remember that fluency is the one thing the training objective guarantees, while truth is something the rest of us still have to supply.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Paraphrasing Tool](https://meridianparagon.com/paraphrasing-tool) — rewrite a sentence and see how many ways the same meaning can be tokenised and expressed.
+- [Grammar Checker](https://meridianparagon.com/grammar-checker) — check the grammar of text you drafted with or without an AI assistant.
+- [Plagiarism Checker](https://meridianparagon.com/plagiarism-checker) — verify that generated or edited text is original before you publish it.
+- [Lorem Ipsum Generator](https://meridianparagon.com/lorem-ipsum-generator) — generate placeholder text, the pre-LLM way of filling a page with plausible words.
+- [Text Repeater](https://meridianparagon.com/text-repeater) — repeat text many times and watch how quickly token counts and context windows fill up.
+</ToolBox>
+
+## Sources and further reading
+
+- Ashish Vaswani and colleagues, Attention Is All You Need, NeurIPS, 2017.
+- Tom B. Brown and colleagues, Language Models are Few-Shot Learners, NeurIPS, 2020.
+- Jordan Hoffmann and colleagues, Training Compute-Optimal Large Language Models, NeurIPS, 2022.
+- Long Ouyang and colleagues, Training Language Models to Follow Instructions with Human Feedback, NeurIPS, 2022.
+- Rico Sennrich, Barry Haddow, and Alexandra Birch, Neural Machine Translation of Rare Words with Subword Units, ACL, 2016.
+- Stephen Merity and colleagues, Pointer Sentinel Mixture Models, ICLR, 2017.
+- Nelson F. Liu and colleagues, Lost in the Middle: How Language Models Use Long Contexts, Transactions of the ACL, 2024.
+- Dan Hendrycks and colleagues, Measuring Massive Multitask Language Understanding, ICLR, 2021.

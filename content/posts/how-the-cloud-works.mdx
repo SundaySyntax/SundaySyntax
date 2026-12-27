@@ -1,0 +1,131 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How the Cloud Works: Virtual Machines, Containers and Someone Else's Computer
+
+There is an old joke among engineers that the cloud is just someone else's computer. It is funny because it is physically true. Your photographs, a retailer's checkout in Nairobi, a hospital appointment system in Toronto, and a video streamed to a phone in São Paulo all run on real machines, in real buildings, drawing real electricity and producing real heat. What makes those machines a cloud is not that they float. It is that they are pooled, sliced up by software, rented by the minute or the second, and handed to customers through an automated interface instead of a purchase order and a delivery truck.
+
+That change sounds administrative, but it rewired how software is built. When a server took six weeks to buy and rack, teams planned capacity for the busiest day of the year and wasted most of it the rest of the time. When a server can be requested by an API call and released an hour later, capacity becomes a variable you adjust rather than a bet you place. This article explains the machinery underneath that shift: virtual machines and hypervisors, containers and Kubernetes, the service models called IaaS, PaaS and SaaS, regions and availability zones, elasticity, shared responsibility, and the costs and limits that the marketing tends to leave out.
+
+<StatRow stats={[{value: '2006', label: 'year Amazon launched S3 and EC2, the modern cloud'}, {value: '2011', label: 'year NIST published its formal cloud definition'}, {value: '2013', label: 'year Docker made containers mainstream'}, {value: '2014', label: 'year Google announced Kubernetes'}]} />
+
+## Someone else's computer, pooled and automated
+
+The United States National Institute of Standards and Technology, NIST, defined cloud computing in 2011 with five essential characteristics, and the definition still holds up remarkably well. A cloud offers on-demand self-service, meaning you provision resources yourself without negotiating with a salesperson each time. It offers broad network access, so those resources are reachable over standard networks from phones, laptops and other servers. It pools resources, serving many customers from shared physical infrastructure. It provides rapid elasticity, scaling capacity up and down quickly, sometimes automatically. And it provides measured service, metering usage so you pay for what you consumed.
+
+In practice, the industry converged on a stack of ideas, each solving one part of the pooling problem: virtualisation, containers, orchestration, failure-isolated locations, and an API and billing layer that turns physical capacity into something software can request, release and pay for.
+
+<KeyIdea title="The central idea">
+The cloud is not a place but an operating model: pooled physical computers, divided by virtualisation and containers, allocated automatically through APIs, metered by use, and spread across failure-isolated locations.
+</KeyIdea>
+
+## Inside a cloud data centre
+
+Start with the building. A modern cloud data centre is a warehouse-scale facility filled with rows of racks, each rack holding dozens of servers, network switches, and power distribution equipment. A single large site can contain hundreds of thousands of machines. Power arrives through redundant feeds, is conditioned by uninterruptible power supplies, and is backed by generators. Cooling is a first-order engineering problem, not an afterthought, because nearly every watt of electricity consumed by a server leaves as heat. Facilities in cooler climates, such as parts of Ireland, Sweden and Canada, can use outside air for much of the year, while sites in Singapore or Mumbai must work harder to reject heat in hot, humid conditions.
+
+The network inside matters as much as the servers. Machines are wired into a fabric of switches so any server can reach any other with high bandwidth, because one web request may touch dozens of services across the building. Storage is networked rather than trapped inside one machine, allowing a VM to restart elsewhere without losing its disks. When a provider advertises a region in Warsaw, Jakarta or Johannesburg, it is announcing buildings like this, plus fibre, power contracts, staff and legal presence.
+
+## Virtual machines and the hypervisor
+
+The foundational trick is virtualisation. A virtual machine, or VM, is a software imitation of a complete computer: virtual processors, memory, disks and network cards, running its own operating system, called the guest. The software that creates and supervises VMs is the hypervisor. It sits between the guest operating systems and the physical hardware, allocating real CPU time and memory to each guest, intercepting operations that must be controlled, and enforcing isolation so that one customer cannot read another customer's memory or crash their machine.
+
+Isolation is the point. On a shared physical server, a bank in London and a game studio in Seoul might run VMs side by side, each believing it owns a private computer. The hypervisor is the referee that makes that belief safe. Modern processors help directly: hardware virtualisation extensions in Intel and AMD chips let guest code run at near-native speed for most instructions, with the hypervisor stepping in only for privileged operations. Memory is virtualised in two stages, translating guest addresses to host addresses in hardware. The result is that the performance penalty of virtualisation, once the main objection to it, is now small for most workloads.
+
+Hypervisors come in two broad types. A type 1, or bare-metal, hypervisor runs directly on the hardware and is what cloud providers use, because it is leaner and presents a smaller attack surface. A type 2 hypervisor runs as an application on top of a host operating system, which is convenient on a laptop for testing another operating system. The Xen hypervisor, described by researchers at the University of Cambridge in 2003, showed that high performance and strong isolation could coexist, and it powered early cloud services. VMware, Microsoft Hyper-V and the Linux-based KVM are other names you will meet, but the concept is identical: one machine, many convincing imitations of machines.
+
+<Callout title="Why virtualisation changed the economics" tone="green">
+A physical server bought for one application typically sat mostly idle, because it was sized for peak load. Virtualisation packs many tenants onto one machine and raises utilisation dramatically, which is why renting a slice of a well-run fleet can cost less than owning an underused box.
+</Callout>
+
+## Containers: isolation without a whole computer
+
+A VM imitates hardware and carries a full guest operating system, which means each VM includes gigabytes of operating system files and takes tens of seconds or minutes to boot. Containers take a lighter approach. A container packages an application with its libraries and configuration, but shares the host operating system's kernel with every other container on the machine. Isolation comes from kernel features: namespaces give each container its own view of processes, networking and filesystems, while control groups, or cgroups, limit how much CPU and memory it may consume.
+
+Because there is no guest operating system to boot, a container can start in well under a second and its image can be far smaller than a VM image. That speed matters when a service in Sydney must add fifty copies of itself during a morning traffic surge. Containers also solve the classic it-works-on-my-machine problem: the image that a developer builds in Lagos is byte-for-byte the image that runs in production, dependencies included. Docker, released in 2013, made this workflow practical and popular, standardising how images are built, stored in registries and run. The Open Container Initiative now maintains open specifications so images are portable between tools.
+
+The trade-off is isolation strength and flexibility. All containers on a host share one kernel, so a kernel vulnerability is a shared risk, and a Linux container cannot natively run a Windows workload. VMs isolate more strongly and can run different operating systems on one host. In practice the two combine: cloud providers often run customers' containers inside VMs, getting container speed with VM-grade boundaries between tenants. A useful mental model is that a VM virtualises the machine, while a container virtualises the operating system environment for one application.
+
+## Kubernetes: the conductor
+
+Running one container is easy. Running ten thousand of them, across hundreds of machines, keeping the right number alive, restarting failures, rolling out updates without downtime, and routing traffic only to healthy copies is an orchestration problem. Kubernetes, announced by Google in 2014 and now governed by the Cloud Native Computing Foundation, became the standard answer. It descends from Borg, the internal system Google used for years to run its own services at enormous scale.
+
+Kubernetes works declaratively. You describe the desired state, for example that five copies of a checkout service should be running with certain resources and a certain container image, and a set of control loops continuously works to make reality match that description. A scheduler decides which machines, called nodes, should host which containers, grouped into pods. If a node fails, its pods are recreated elsewhere. If traffic grows, an autoscaler raises the desired count. If you deploy a new version, Kubernetes replaces pods gradually and can roll back if health checks fail. A site reliability engineer in Toronto can therefore manage a system spanning continents by editing declarations rather than logging into machines.
+
+<StepList steps={[{title: 'Package', body: 'An application and its dependencies are built into a container image and pushed to a registry.'}, {title: 'Declare', body: 'The team states how many copies should run, with what resources, image and health checks.'}, {title: 'Schedule', body: 'The orchestrator places containers onto machines with capacity, spread across failure zones.'}, {title: 'Reconcile', body: 'Control loops compare desired and actual state, restarting failures and replacing lost copies.'}, {title: 'Scale and update', body: 'Autoscalers adjust copy counts with demand, and new versions roll out gradually with rollback.'}]} />
+
+## IaaS, PaaS and SaaS: how much you manage
+
+Cloud services are usually grouped by how much of the stack the provider manages. Infrastructure as a Service, IaaS, rents the raw building blocks: virtual machines, virtual networks and storage volumes. You choose the operating system, patch it, install your software and remain responsible for almost everything above the hypervisor. IaaS offers the most control and the most responsibility, suiting teams migrating existing systems or needing unusual configurations.
+
+Platform as a Service, PaaS, raises the abstraction. You supply code or a container, and the provider handles servers, runtime patching, scaling and much of the networking. A small team in Accra building a booking app can deploy to a PaaS and spend its time on the product rather than on operating system updates. The trade-off is less control and some risk of depending on provider-specific features that make leaving harder.
+
+Software as a Service, SaaS, delivers a finished application over the network: email, document editing, customer relationship management, accounting. You manage your data, users and settings; the provider manages everything else. Most people use SaaS daily without calling it cloud computing, yet it rests on the same pooled infrastructure underneath.
+
+<PullQuote cite="A useful way to think about service models">
+IaaS rents you a computer, PaaS rents you a place to run code, and SaaS rents you the finished application. Each step trades control for convenience.
+</PullQuote>
+
+<CompareTable head={['Model', 'Provider manages', 'You manage', 'Typical example']} rows={[['IaaS', 'Facilities, hardware, hypervisor', 'Operating system, runtime, application, data', 'Virtual machines and storage'], ['PaaS', 'Everything in IaaS plus runtime and scaling', 'Application code, configuration, data', 'Managed app platforms and databases'], ['SaaS', 'The entire application stack', 'Users, settings and your data', 'Email, documents, CRM software']]} />
+
+## Regions and availability zones
+
+Cloud geography is deliberate. A region is a cluster of data centres in one metropolitan area, such as Mumbai, Frankfurt, Sydney or northern Virginia. Within a region, availability zones are physically separate facilities, with independent power and cooling, connected by fast private fibre. A well-designed application spreads copies of itself across zones, so the loss of one building, whether from a power fault, a fire or a flood, degrades capacity rather than causing an outage.
+
+Regions serve three purposes at once. The first is latency: light in fibre travels roughly 200 kilometres per millisecond, so serving users in Brazil from a region in São Paulo is measurably faster than serving them from Oregon. The second is resilience: keeping copies in two regions protects against a regional disaster, at the price of replicating data across distance and deciding what happens when the link between regions breaks. The third is law. Data protection rules in the European Union, health regulations, and government requirements in many countries restrict where certain data may live, so a bank may be obliged to keep records in-country. Choosing a region is therefore simultaneously a physics decision, a reliability decision and a legal decision.
+
+## Elasticity: capacity that follows demand
+
+Elasticity is the property customers feel most directly. A retailer whose traffic multiplies during a holiday sale, a university in Cape Town whose portal is hammered on results day, or a streaming service carrying a national football final can add capacity for the peak and release it afterwards, paying only for the hours used. Autoscaling groups watch metrics such as CPU use or request queue length and add or remove instances against rules the customer sets. Serverless offerings push the idea further: you provide a function, the provider runs it when an event arrives, and you pay per execution, with no server visible at all.
+
+It is not magic, though. Scaling takes time, from seconds for containers to minutes for large VMs, so sudden spikes can still overwhelm a system that reacts too slowly. Quotas limit how much a new account may request, partly to protect the provider and partly to protect customers from runaway bills. And elasticity only helps if the application itself can scale: a design with one overloaded database will not be saved by adding more web servers in front of it.
+
+## Storage and networking, briefly
+
+Object storage keeps data as objects in buckets, addressed over HTTP and replicated across zones; it is where backups, images and data lakes live. Block storage behaves like a virtual hard drive attached to a VM, managed databases remove patching and failover work, and virtual private clouds carve isolated networks inside the provider fabric. The pattern repeats: a physical resource, abstracted by software, allocated by API, metered by use.
+
+<Callout title="A common beginner surprise" tone="orange">
+Deleting a virtual machine does not always delete its disks, snapshots, addresses or backups. Orphaned resources keep billing quietly, which is why tagging, budgets and regular audits matter from the first month, not the first shocking invoice.
+</Callout>
+
+## The shared responsibility model
+
+Security in the cloud is divided, and misunderstanding the division causes real breaches. Providers describe this as a shared responsibility model. The provider is responsible for security of the cloud: the buildings, hardware, hypervisor and the managed services it operates. The customer is responsible for security in the cloud: their data, user accounts, access permissions, network rules, and, on IaaS, patching their own operating systems. Moving from IaaS to PaaS to SaaS shifts more of the stack to the provider, but identity and data remain stubbornly yours in every model.
+
+Most cloud incidents are not exotic hypervisor escapes. They are misconfigurations: a storage bucket left public, an administrative account without multi-factor authentication, an access key committed to a public code repository. The tools to prevent these exist, including least-privilege permissions, audit logs and automated configuration checks, but they must be switched on and watched. A professional security engineer in Warsaw reviewing access policies is doing cloud security just as surely as the provider guarding its data centre doors. The cloud can be more secure than a server under a desk, because providers patch and monitor at a scale few organisations match, but only for the parts they actually control.
+
+<KeyIdea title="Responsibility follows the model">
+The higher the abstraction, the more the provider operates, but your identities, permissions and data are always your responsibility. Most breaches come from configuration, not from the hypervisor.
+</KeyIdea>
+
+## A short history: time-sharing to hyperscalers
+
+The ideas are older than the name. In the 1960s, mainframe time-sharing let many users share one expensive computer, and John McCarthy speculated that computing might one day be organised as a public utility like electricity. Virtualisation itself dates to IBM mainframes of that era. What was missing was cheap, fast networking, commodity servers in vast numbers, and the web-scale demand that forced companies such as Amazon, Google and Microsoft to learn how to run fleets of millions of machines.
+
+Amazon turned that internal expertise outward in 2006 with S3 storage and EC2 virtual machines, initially as a side business. Microsoft followed with Azure, Google with its cloud platform, and Alibaba built a major cloud serving China and beyond. Docker in 2013 and Kubernetes in 2014 reshaped how applications are packaged and run. Serverless computing, managed databases, and now large-scale AI training clusters are later chapters of the same story: ever more of the stack operated by the provider, rented by use, and controlled through APIs. The hyperscalers, as the largest providers are called, now operate infrastructure on a scale comparable to national utilities, which raises legitimate questions about concentration, energy use and competition alongside the genuine benefits.
+
+## Costs, limits and when not to use the cloud
+
+Cloud pricing rewards variable demand and punishes steady, predictable load that could run cheaper on owned hardware. Renting is flexible; owning is efficient at constant high utilisation. Data transfer charges, especially for data leaving a provider, surprise many teams and can make leaving expensive, a deliberate or incidental form of lock-in. Managed services save labour but add margin. A workload that runs flat-out, around the clock, for years, such as a large fixed database or a render farm with a constant queue, may genuinely cost less on purchased machines or in a colocation facility. Several companies have publicly moved such workloads back, while keeping bursty or global workloads in the cloud. The mature position is not cloud always or cloud never, but matching each workload to its demand pattern.
+
+There are other limits. Latency to a distant region cannot be engineered away. Regulatory and sovereignty concerns may rule out foreign providers for sensitive data. Dependence on one provider means its outage becomes your outage, as widely felt incidents have shown. Environmental impact is real: data centres consume significant electricity and water, though large providers also drive renewable energy purchasing and publish efficiency figures that smaller facilities rarely match. And skills are a constraint; the cloud removes racking servers, not the need to understand networking, security and cost.
+
+None of this diminishes what changed. A two-person startup in Dhaka, a research group in Helsinki and a retailer in Mexico City can all rent world-class infrastructure in an afternoon, test an idea globally, and shut it down if it fails, risking hundreds of dollars instead of a capital budget. The cloud works because virtualisation, containers, orchestration, pooled demand and automated operations compound into something qualitatively different from a rented server. It really is someone else's computer. The achievement is everything built around that computer to make it safe, elastic and available on demand.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Website Status Checker](https://meridianparagon.com/website-status-checker) — check whether a site or cloud-hosted service is reachable right now.
+- [Ping Port Checker](https://meridianparagon.com/ping-port-checker) — test whether a specific port on a server accepts connections.
+- [Asn Lookup](https://meridianparagon.com/asn-lookup) — find which network operator announces an IP address range.
+- [Domain Age Checker](https://meridianparagon.com/domain-age-checker) — see how long a domain has been registered.
+- [Speed Test](https://meridianparagon.com/speed-test) — measure your connection speed to understand latency and bandwidth.
+</ToolBox>
+
+## Sources and further reading
+
+- Peter Mell and Timothy Grance, The NIST Definition of Cloud Computing, NIST Special Publication 800-145, 2011.
+- Michael Armbrust and colleagues, A View of Cloud Computing, Communications of the ACM, 2010.
+- Paul Barham and colleagues, Xen and the Art of Virtualization, ACM Symposium on Operating Systems Principles, 2003.
+- Dirk Merkel, Docker: Lightweight Linux Containers for Consistent Development and Deployment, Linux Journal, 2014.
+- Brendan Burns and colleagues, Borg, Omega, and Kubernetes, Communications of the ACM, 2016.
+- Amazon Web Services, Shared Responsibility Model and Well-Architected Framework documentation.
+- Microsoft Azure and Google Cloud architecture and reliability documentation.
+- Luiz André Barroso, Jimmy Clidaras, and Urs Hölzle, The Datacenter as a Computer, Morgan and Claypool, 2013.

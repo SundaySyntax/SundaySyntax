@@ -1,0 +1,131 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How File Systems Work: Inodes, Journals and Where Your Files Really Live
+
+When a photographer in Lisbon saves a wedding album, a student in Dhaka downloads lecture slides, or a clinic in Nairobi stores patient records, the screen shows a comforting fiction: folders inside folders, files with names, a tidy tree. The storage device underneath knows nothing of this. A solid-state drive or hard disk is, at bottom, a vast array of numbered blocks that can be read or written. It has no concept of a name, a folder, or a document.
+
+The file system is the layer that bridges those two worlds. It decides how names map to blocks, how free space is tracked, what happens when the power cuts out mid-save, and whether a deleted file is truly gone. Every operating system ships one, and the choices it makes quietly shape speed, reliability, and recoverability for everything you store.
+
+<StatRow stats={[{value: '4 KiB', label: 'typical block size on modern file systems'}, {value: '1993', label: 'year NTFS first shipped with Windows NT'}, {value: '2017', label: 'year APFS became the default on iPhones'}, {value: '3-2-1', label: 'the classic backup rule: copies, media, offsite'}]} />
+
+## Blocks: the atom of storage
+
+Storage hardware does not read or write individual bytes. It works in blocks, fixed-size chunks, commonly 4 kibibytes on modern systems. Ask for one byte and the device returns the whole block containing it; change one byte and the whole block is rewritten. The file system therefore manages space block by block, and its first decision is block size. Small blocks waste less space on tiny files but need more bookkeeping; large blocks suit video files but waste space when thousands of small configuration files each occupy a whole block. A 1-byte file on a 4 KiB block system still consumes 4 KiB, a mismatch called internal fragmentation.
+
+To track which blocks are in use, the file system keeps allocation structures: bitmaps with one bit per block, or free-space trees recording ranges of unused blocks. When you save a file, the file system finds free blocks, writes your data into them, and records where it put them. That record is the heart of the design.
+
+## Inodes: a file's true identity
+
+On Unix-like systems, including Linux and macOS, every file is described by an inode, short for index node. The inode holds the file's metadata: its size, owner, permissions, timestamps, link count, and pointers to the data blocks. Crucially, the inode does not hold the file's name. Names live in directories, which are themselves special files mapping names to inode numbers.
+
+This separation explains several behaviours that puzzle newcomers. A file can have two names at once, hard links, because two directory entries can point to the same inode; delete one name and the data survives under the other. Renaming a file is instant even if it is enormous, because only a directory entry changes, not a single data block. Moving a file within the same drive is likewise instant, while moving it to another drive requires copying every block, because the destination needs its own inodes.
+
+How does an inode point to blocks when a file is huge? Small files list their blocks directly in the inode. Larger files use indirect blocks: blocks that contain pointers to data blocks, and for very large files, pointers to pointer blocks, two or three levels deep. Modern file systems such as ext4 instead use extents, records describing a run of consecutive blocks with a start and a length, which is far more compact for large files. A 2-gigabyte video stored contiguously needs one extent, not half a million pointers.
+
+<KeyIdea title="The central idea">
+A file is not its name and not its folder. It is an inode, a metadata record pointing at data blocks, while directories merely map human-friendly names to inode numbers.
+</KeyIdea>
+
+## Directories, paths, and links
+
+A path such as /home/amara/photos/2026/wedding.jpg is resolved one component at a time. The system looks up "home" in the root directory, gets an inode, looks up "amara" inside it, and so on until the final inode is found. Each step is a directory read, which is why deep paths and huge directories need efficient indexing: ext4 and others store large directories as hash trees so lookups stay fast with millions of entries.
+
+Symbolic links, or symlinks, are small files containing a path to another file. Unlike hard links, they can point across drives and can dangle, pointing at something that no longer exists. Windows has its own equivalents, including shortcuts at the shell level and NTFS reparse points and junctions underneath. The details differ, but every system needs the same trick: many names, one underlying object, cheap renames.
+
+## The major file systems: ext4, NTFS, APFS
+
+Three file systems cover most of the world's devices, and each reflects the priorities of its maker and era.
+
+ext4 is the default on most Linux distributions, from servers in Frankfurt to laptops in Bangalore. It descends from the ext family of the early 1990s, uses extents, supports volumes up to an exbibyte in theory, and is famously stable and well understood. Its design is conservative: it prioritises not losing your data over exotic features, which is why it remains the workhorse of the internet's servers.
+
+NTFS, the New Technology File System, arrived with Windows NT in 1993 and still underlies Windows today. Its centrepiece is the Master File Table, a database-like structure where every file has a record; small files can even store their data inside the record itself. NTFS brought access control lists, compression, encryption, and journaling to mainstream PCs, and its metadata-rich design has proved durable across three decades of Windows releases.
+
+APFS, the Apple File System, replaced HFS+ across Apple devices from 2017. Designed for flash storage, it is copy-on-write, encrypts efficiently per file, and supports snapshots and space sharing between volumes. Copying a large file on APFS can be instant because the copy initially shares the original's blocks and only diverges where later edits land.
+
+Beyond the big three, Btrfs and ZFS bring checksumming and self-healing to Linux and servers, exFAT serves memory cards and cameras that must move between systems, and FAT32 survives on boot partitions and older devices despite its 4-gigabyte file limit, a limit that still surprises people copying long videos.
+
+<CompareTable head={['File system', 'Home ground', 'Signature traits']} rows={[['ext4', 'Linux servers and desktops', 'Extents, journaling, conservative stability'], ['NTFS', 'Windows PCs', 'Master File Table, ACLs, compression, encryption'], ['APFS', 'iPhone, iPad, Mac', 'Copy-on-write, snapshots, per-file encryption'], ['ZFS / Btrfs', 'Servers and NAS devices', 'Checksums, snapshots, self-healing']]} />
+
+## Journaling: surviving the power cut
+
+Saving a file is not one operation. The file system must write the data blocks, update the inode, adjust free-space records, and possibly change a directory. If power fails halfway, the structures can contradict each other: a block marked both free and used, a directory pointing at a half-written inode. Early file systems handled this with a full consistency check on reboot, fsck, which on a large drive could take hours and still lose data.
+
+Journaling solves this with a write-ahead log, borrowed from databases. Before changing the main structures, the file system writes a description of the intended changes into a journal, a reserved area of the disk. Only then does it apply the changes. After a crash, recovery replays the journal: transactions that were fully logged are completed, incomplete ones are discarded, and the file system returns to a consistent state in seconds. ext4, NTFS, and HFS+ all journal metadata; some configurations journal data as well, at a performance cost.
+
+Journaling guarantees consistency, not that your last save survived. If you edited a document in an office in Toronto and the power cut before the application flushed its data, the file system will be perfectly consistent and your paragraph still gone. Applications that care, databases above all, call fsync to force data to the device at critical moments. The distinction matters: the journal protects the map, not necessarily the territory.
+
+<Callout title="Consistency is not durability" tone="orange">
+A journaled file system promises its own structures will not be corrupted by a crash. It does not promise your most recent writes reached the disk. That is why databases fsync, and why "the file was saved" can still disappoint after a power cut.
+</Callout>
+
+## Fragmentation: when files scatter
+
+Ideally a file's blocks sit consecutively. Over time, as files are created, grown, and deleted, free space breaks into gaps, and new files must be split across scattered blocks. This is fragmentation. On a spinning hard disk it hurts badly, because the read head must physically seek between fragments. On an SSD there is no moving head, so fragmentation matters far less, though extreme fragmentation still adds bookkeeping overhead.
+
+File systems fight fragmentation by allocation policy: reserving space, delaying allocation until the file's size is known, and choosing free runs that fit. ext4's delayed allocation is a good example, holding data in memory briefly so it can be laid out in one clean extent. The old ritual of running a defragmenter monthly belongs to the hard-disk era; on SSDs, operating systems instead run TRIM and light optimisation, and heavy defragmentation is unnecessary wear.
+
+## Deletion and recovery: gone, but not erased
+
+Deleting a file usually removes its directory entry and marks its inode and blocks as free. The data blocks themselves are not wiped; they simply become available for reuse. Until new data overwrites them, recovery software can often reconstruct the file, which is why accidentally deleted photographs from a camera card are frequently salvageable if you stop using the card immediately.
+
+This cuts both ways. Selling a laptop after merely deleting files leaves the data recoverable by the buyer. Proper disposal needs encryption with key destruction, a secure erase command, or physical destruction, depending on sensitivity. Modern systems complicate recovery further: on SSDs, TRIM tells the drive which blocks are no longer needed, and the drive may erase them in the background, making recovery impossible within minutes. The same mechanism that keeps SSDs fast makes undeletion a race you will usually lose.
+
+<StepList steps={[{title: 'You press delete', body: 'The directory entry is removed and the inode link count drops; at zero, the inode is freed.'}, {title: 'Blocks are released', body: 'Data blocks return to the free pool. Their contents remain until overwritten.'}, {title: 'TRIM is issued on SSDs', body: 'The operating system tells the drive those blocks are dead, and the drive may erase them.'}, {title: 'Recovery window closes', body: 'Once blocks are overwritten or trimmed and erased, the file is gone for good.'}]} />
+
+## SSDs, TRIM, and wear levelling
+
+Flash memory cannot overwrite a page in place; it must erase a whole block, much larger than a page, before rewriting. SSDs hide this with a flash translation layer, a mapping between the block addresses the file system sees and the physical locations inside the drive. Writes go to fresh locations, old versions are marked invalid, and a garbage-collection process later erases blocks full of invalid pages. Wear levelling spreads writes across the drive so no region wears out early, since each flash cell survives a limited number of erase cycles.
+
+TRIM is the conversation that makes this efficient. Without it, the drive cannot distinguish a block the file system has freed from one holding live data, so it preserves garbage during collection and slows down. With TRIM, the file system reports freed blocks, and the drive reclaims them promptly. APFS and other flash-aware file systems also avoid unnecessary writes and align their structures to flash geometry. The folder tree you see is now several layers of indirection away from the electrons that store it.
+
+## Copy-on-write and snapshots
+
+Traditional file systems update blocks in place. Copy-on-write systems, including APFS, Btrfs, and ZFS, never overwrite live data. A modified block is written to a new location, then pointers are updated to reference it, and only then is the old block freed. A crash mid-write leaves the old version intact, giving much of journaling's safety by construction.
+
+The deeper prize is snapshots. Because old blocks are preserved until nothing references them, the file system can freeze a point-in-time view of the whole volume at almost no cost: keep the old pointer tree, let new writes diverge. A system administrator in Cape Town can snapshot a server before an upgrade and roll back in seconds if it fails. Time Machine on macOS and similar tools build on this. Checksumming completes the picture in ZFS and Btrfs: every block carries a hash, so silent corruption, bit rot, is detected on read and can be repaired from a redundant copy. For archives meant to last decades, that self-checking matters more than raw speed.
+
+<Callout title="Why snapshots feel like magic" tone="green">
+A snapshot does not copy your files. It keeps the old map of where blocks live while new writes go elsewhere, so yesterday's version of the whole drive exists until you delete the snapshot, sharing every unchanged block with today.
+</Callout>
+
+## Permissions, metadata, and extended attributes
+
+Inodes carry more than pointers. Unix permissions record who may read, write, or execute a file, for owner, group, and others. NTFS access control lists allow far finer rules, naming individual users and groups with specific rights, which is why corporate Windows networks can express policies Unix modes cannot. Timestamps record modification and access, though access-time updates are often relaxed for performance.
+
+Extended attributes attach extra key-value metadata: a file's origin URL, a security label, a checksum. Different systems cap their size differently, and copying tools do not always preserve them, a quiet source of surprises when moving data between platforms. Filenames themselves carry rules: case sensitivity differs between Linux and default Windows and macOS setups, path length limits linger, and characters legal in one system are forbidden in another. Anyone who has moved a project between a Mac in Melbourne and a Linux server has met these edges.
+
+## Backups: the file system's honest limit
+
+No file system, however clever, is a backup. Journaling survives crashes, checksums catch bit rot, snapshots undo mistakes, and RAID survives a dead drive, but none of these survive fire, theft, ransomware encrypting every snapshot it can reach, or a mistaken command deleting the volume itself. The classic 3-2-1 rule remains the standard advice: three copies of important data, on two different kinds of media, with one copy offsite, whether that is a drive at a relative's house in another city or encrypted cloud storage.
+
+Good backup practice also means tested restores. A backup that has never been restored is a hope, not a plan. Versioned backups, keeping several generations, protect against corruption discovered weeks later, the failure mode that single-copy sync services handle worst. The file system's job is to organise and protect data on one device; keeping that data alive across years and disasters is a discipline built on top.
+
+<PullQuote cite="A useful way to think about it">
+A file system is a promise-keeping machine: names resolve, crashes recover, deleted space is reused, and yesterday's snapshot still opens. Backups are how you keep the promise when the machine itself is gone.
+</PullQuote>
+
+## Where your files really live
+
+Your files live as blocks scattered across a device, gathered into meaning by inodes or file records, named by directories, protected by journals and checksums, and, on modern flash, remapped constantly by firmware you never see. The tidy tree on screen is a map drawn over that machinery, and it holds because generations of engineers sweated the crash cases, the power cuts, and the half-written blocks.
+
+Understanding the machinery pays off in ordinary moments: why renaming is instant but copying is not, why a deleted photo might come back or might not, why an SSD should not be defragmented, and why snapshots are cheap but backups are still your responsibility. The map is not the territory, but knowing how the map is drawn makes the territory far less mysterious.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Organize PDF](https://meridianparagon.com/organize-pdf) — rearrange the pages inside a PDF, much as a file system rearranges blocks behind a tidy name.
+- [PDF Metadata Editor](https://meridianparagon.com/pdf-metadata-editor) — inspect and edit a document's metadata, the same idea as the metadata stored in an inode.
+- [Merge PDF](https://meridianparagon.com/merge-pdf) — combine several files into one, and notice how the result is a new file with its own identity.
+- [Split PDF](https://meridianparagon.com/split-pdf) — split one file into many, each piece getting its own name and place in your folders.
+- [Compare PDF](https://meridianparagon.com/compare-pdf) — compare two versions of a document, a human-scale version of checksumming for changes.
+</ToolBox>
+
+## Sources and further reading
+
+- Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau, Operating Systems: Three Easy Pieces, Arpaci-Dusseau Books, 2018.
+- Marshall Kirk McKusick and colleagues, A Fast File System for UNIX, ACM Transactions on Computer Systems, 1984.
+- Theodore Ts'o and Stephen Tweedie, Planned Extensions to the Linux Ext2/Ext3 Filesystem, FREENIX, 2002.
+- Helen Custer, Inside the Windows NT File System, Microsoft Press, 1994.
+- Apple Inc., Apple File System Reference, developer documentation, 2018.
+- Ohad Rodeh, Josef Bacik, and Chris Mason, BTRFS: The Linux B-Tree Filesystem, ACM Transactions on Storage, 2013.
+- Jeff Bonwick and Bill Moore, ZFS: The Last Word in File Systems, Sun Microsystems, 2007.
+- Mendel Rosenblum and John K. Ousterhout, The Design and Implementation of a Log-Structured File System, ACM Transactions on Computer Systems, 1992.

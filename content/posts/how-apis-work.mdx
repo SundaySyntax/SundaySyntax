@@ -1,0 +1,131 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How APIs Work: Requests, Responses and the Glue of the Internet
+
+When a weather app in Reykjavik shows tomorrow's forecast, it did not measure the atmosphere. When a shop in Nairobi accepts a mobile payment, its software did not move money between accounts by itself. When a traveller in Singapore books a seat, the booking site did not own the aeroplane. In each case, one program asked another program for data or an action, in a format both sides had agreed in advance. That agreement, and the machinery that carries it, is an application programming interface: an API.
+
+APIs are the glue of the modern internet because almost no useful service is self-contained. A single screen in a banking app may call services for balances, exchange rates, fraud checks, maps and notifications, run by different teams and sometimes different companies on different continents. Understanding APIs means understanding that conversation: how a request is formed, how a response answers it, how identity is proved, how abuse is limited, and how the contract can evolve without breaking everyone who depends on it.
+
+<StatRow stats={[{value: '2000', label: 'year Roy Fielding described REST in his dissertation'}, {value: '2012', label: 'year OAuth 2.0 was published as RFC 6749'}, {value: '2015', label: 'year GraphQL and gRPC were open-sourced'}, {value: '2017', label: 'year JSON was standardised as RFC 8259'}]} />
+
+## What an API actually is
+
+An API is a contract between software systems. It specifies what operations are available, what inputs each operation accepts, what outputs it returns, what errors can occur, and how callers identify themselves. The provider publishes this contract, often as documentation with examples, and the consumer writes code against it. Neither side needs to know how the other is implemented inside. A mapping company can rewrite its routing engine completely, and as long as the API still accepts coordinates and returns routes in the agreed format, thousands of delivery apps keep working untouched.
+
+That separation is the deepest idea here. Before web APIs, integrating systems often meant sharing databases, which coupled them tightly. An API draws a boundary and promises stability there, freeing both sides to change internally, like an electrical socket that lets appliance makers and power stations innovate independently.
+
+APIs exist at many levels, from operating system calls to library functions inside one program. This article focuses on web APIs, where the conversation travels over a network, usually using HTTP, the same protocol that carries web pages. That choice was not inevitable, but it won because HTTP already solved transport, encryption, caching and intermediaries, and every programming language already spoke it.
+
+<KeyIdea title="The central idea">
+An API is a published contract for asking another program for data or actions. The contract hides internal implementation, so both sides can change independently as long as the interface stays stable.
+</KeyIdea>
+
+## Anatomy of a request and a response
+
+A typical exchange begins when a client, which might be a phone app, a browser or another server, sends an HTTP request. The request has a method saying what kind of operation is wanted, a URL identifying the resource, headers carrying metadata such as the accepted format and credentials, and sometimes a body containing data, for example the details of a new order. The server processes the request, perhaps consulting a database and other services, and returns a response: a status code summarising the outcome, headers of its own, and usually a body containing the requested data or an explanation of the error.
+
+Consider a logistics firm in Rotterdam tracking a container. Its system requests the status of shipment 4815 from a port authority API. The response might report that the container cleared customs, with a timestamp and location. Nothing about that exchange involves a human reading a web page; both sides are programs, and the format is designed for machines first. A developer debugging the integration, perhaps a backend engineer in Warsaw reviewing logs with her team, reads the same structured data the machines exchanged.
+
+HTTP is stateless, so each request must carry everything the server needs, and HTTPS adds TLS encryption so credentials and data are protected in transit and the client can verify the genuine server.
+
+<StepList steps={[{title: 'Form the request', body: 'The client chooses a method and URL, adds headers for format and authentication, and attaches a body if needed.'}, {title: 'Send over HTTPS', body: 'The request travels encrypted to the server, often through gateways that check quotas and credentials.'}, {title: 'Process', body: 'The server validates input, checks permissions, and performs the operation or gathers the data.'}, {title: 'Respond', body: 'A status code, headers and usually a JSON body report success, failure, or what to fix.'}, {title: 'Act on the result', body: 'The client updates its interface, retries safely if appropriate, or surfaces a meaningful error.'}]} />
+
+## REST: resources, not remote procedures
+
+The dominant style for web APIs is REST, short for Representational State Transfer, described by Roy Fielding in his 2000 doctoral dissertation. REST is an architectural style rather than a strict standard, and its central move is to model the world as resources, things with identity, addressed by URLs. Customers, orders, flights and weather stations are resources. You do not call a procedure named getCustomerAndTheirOrders; you request the representation of a customer resource, and follow links or related URLs for their orders.
+
+REST also asks that interactions be stateless, that responses declare whether they can be cached, and that a uniform interface, mainly the standard HTTP methods, is used consistently. Done well, this yields APIs that are predictable: once a developer learns how one resource behaves, the rest feel familiar. Done poorly, with verbs stuffed into URLs and inconsistent formats, an API may use HTTP without gaining REST's benefits, a distinction practitioners argue about with surprising passion. For most public APIs, the practical core is resource-oriented URLs, standard methods, meaningful status codes and JSON representations.
+
+## HTTP methods and what they promise
+
+The method in a request carries semantics that clients, servers and intermediaries all rely on. GET retrieves a representation and must be safe, meaning it should not change anything, so browsers and caches may repeat it freely. POST creates a new resource or triggers a process, such as placing an order or sending a message. PUT replaces a resource entirely with the supplied representation, while PATCH modifies part of it. DELETE removes a resource. HEAD and OPTIONS ask for metadata about a resource or about what operations are allowed.
+
+Two related ideas matter in practice. A safe method does not alter state. An idempotent method can be repeated with the same effect as doing it once. GET, PUT and DELETE are idempotent in intent: deleting an already deleted record leaves it deleted. POST generally is not, because repeating it might create two orders or charge a card twice. This distinction decides what a client may retry when a network fails at the worst moment, after the server acted but before the response arrived. Well-designed APIs help by accepting idempotency keys, unique identifiers the client generates per operation, so the server can recognise a retry and return the original result instead of repeating the action. Payment APIs made this pattern famous, and any API that moves money or creates bookings needs it.
+
+## Status codes: the short answer
+
+Every response begins with a three-digit status code, grouped by first digit. Codes in the 200s mean success: 200 for a normal result, 201 when something was created, 204 when success has no body to return. Codes in the 300s redirect the client elsewhere or tell it a cached copy is still valid. Codes in the 400s mean the client erred: 400 for a malformed request, 401 when authentication is missing or invalid, 403 when the caller is known but not allowed, 404 when the resource does not exist, 409 for a conflict with current state, 422 for data that is well-formed but invalid, and 429 when the caller is sending too many requests. Codes in the 500s mean the server failed, with 500 as the generic internal error and 503 for temporary unavailability.
+
+Using these honestly is a form of kindness to every developer who will integrate with you. An API that returns 200 with an error message buried in the body forces clients to parse every response defensively and defeats monitoring tools that watch status codes. An API that returns 404 for everything, including permission problems, may be a deliberate security choice to avoid revealing what exists, but it should be a choice, not an accident. The body should then add detail a human can act on: a stable error code, a clear message, and which field was wrong.
+
+<Callout title="Read the status code first" tone="green">
+When an integration misbehaves, the status code usually tells you whose problem it is. A 401 or 403 points at credentials and permissions, a 422 at your data, a 429 at your rate, and a 503 at the provider. Debugging gets faster when you start there.
+</Callout>
+
+## JSON: the common language
+
+Most web APIs exchange data as JSON, JavaScript Object Notation, standardised as RFC 8259. JSON represents values as objects of named fields, arrays, strings, numbers, booleans and null. It is readable by humans, parseable by every language, and far lighter than the XML that dominated earlier enterprise integration. A weather response might carry a city name, a temperature, a humidity figure and an array of hourly forecasts, each with its own fields.
+
+JSON's simplicity is also its weakness. It has no built-in dates, so timestamps travel as strings in agreed formats such as ISO 8601. It does not distinguish integers from decimals, which matters for money, where careful APIs send amounts as integers in minor units, such as cents, or as strings. It carries no schema by itself, so providers publish schemas and documentation describing which fields exist, their types and which are required. Tools that validate JSON against a schema catch integration errors early, before they become production incidents. Older APIs used XML, and some industries, notably banking and aviation, still do, because their standards predate JSON and changing them is expensive. The format matters less than the discipline of specifying it precisely.
+
+## Authentication: keys, tokens and OAuth
+
+An API must know who is calling, both to enforce permissions and to bill and rate-limit fairly. The simplest mechanism is an API key, a secret string sent in a header. Keys suit server-to-server calls where the key can be kept secret, but they are dangerous in mobile apps or browser code, where anyone can extract them. A key is a bearer secret: whoever presents it is trusted, so keys must be stored carefully, rotated when staff leave, and never committed to public code repositories, where automated scanners find them within minutes.
+
+When an application acts on behalf of a user, OAuth 2.0 is the standard framework. Instead of collecting the user's password, the application redirects the user to the provider, such as a bank or email service, where they approve specific permissions, called scopes, for example reading a calendar but not deleting events. The provider issues a short-lived access token, which the application presents with each request, and often a refresh token for obtaining new access tokens. The user can revoke access at any time, and the application never sees the password. A travel app in Berlin importing trips from a user's mailbox, with permission limited to travel confirmations, is OAuth doing exactly its job. OpenID Connect builds identity login on top of OAuth, which is why sign-in-with buttons work the way they do. For service-to-service calls without a user, signed tokens such as JSON Web Tokens and mutual TLS certificates provide stronger guarantees than a bare key.
+
+<Callout title="Never ship a secret in client code" tone="orange">
+An API key embedded in a mobile app or web page is public, whatever the documentation calls it. Browser and mobile clients should use restricted keys, user tokens with narrow scopes, or a backend server that holds the real secret.
+</Callout>
+
+## Rate limits and fair use
+
+Shared infrastructure needs protection from both accidents and abuse. A buggy client retrying in a tight loop can generate more traffic than thousands of well-behaved users, so providers enforce rate limits: a maximum number of requests per minute or per day, per key, per user or per address. Exceeding the limit returns 429, ideally with headers stating the limit, how many requests remain, and when the window resets, plus a Retry-After hint. Good clients respect those signals and back off exponentially with some randomness, rather than hammering a struggling service. Good providers set limits generously enough for legitimate use, publish them clearly, and offer higher tiers instead of silent throttling.
+
+Rate limits also shape design. If each item requires its own request, a client showing a hundred products makes a hundred calls. APIs respond with batch endpoints, richer list responses, pagination with cursors, and cache headers that let clients reuse responses that rarely change.
+
+## Versioning and not breaking the world
+
+An API with external users cannot simply change. A field renamed on Tuesday breaks integrations in Tokyo, Toronto and Lagos on Wednesday, written by people the provider has never met. So APIs version. Common approaches put the version in the URL, such as v1 and v2 paths, in a header, or avoid explicit versions by only making backward-compatible additions: new fields, new endpoints, new optional parameters, never removing or redefining what exists. Each approach has partisans, but the underlying rule is universal. Once published, a contract is a promise, and breaking it requires a new version, a migration period, deprecation notices and patience.
+
+<KeyIdea title="Compatibility is a feature">
+Adding is safe, removing is breaking. APIs evolve by addition and versioned migration, because unknown clients in unknown time zones depend on yesterday's contract still working tomorrow.
+</KeyIdea>
+
+## Webhooks: when the server calls you
+
+Request and response assumes the client asks. But many events originate with the provider: a payment clears, a parcel is delivered, a form is submitted, a build finishes. Polling, asking every minute whether anything changed, wastes requests and still learns late. Webhooks invert the flow. The client registers a URL, and when an event occurs the provider sends an HTTP POST to that URL with the event details. A shop in Mexico City learns of a confirmed payment within seconds and releases the order, without polling the payment provider all day.
+
+Webhooks bring their own engineering. The receiving endpoint must verify that the call genuinely came from the provider, usually by checking a cryptographic signature computed with a shared secret. It should respond quickly and process asynchronously, because providers time out and retry. Retries mean the same event may arrive twice, so handlers must be idempotent, recording processed event identifiers. Events may also arrive out of order, so a delivered notification might precede the shipped one in rare cases, and the receiver should fetch current state rather than trusting sequence. Handled with that care, webhooks turn APIs from question-and-answer into a genuine conversation.
+
+## GraphQL and gRPC: other shapes of conversation
+
+REST is dominant but not universal, and two alternatives illustrate different trade-offs. GraphQL, developed at Facebook and open-sourced in 2015, lets the client specify exactly which fields it needs in a single query, traversing relationships between objects in one request. A mobile app on a slow connection in rural Kenya can ask for a product's name and price only, instead of downloading a large fixed representation. The cost is complexity on the server, harder caching because every query differs, and the need to limit expensive queries that a careless or hostile client might construct.
+
+gRPC, open-sourced by Google in 2015, takes the opposite path from human-readable JSON. It defines services and message types in a schema language, Protocol Buffers, and exchanges compact binary messages over HTTP/2, with streaming in both directions. It is fast, strongly typed, and generates client code in many languages, which suits internal communication between microservices where both ends are controlled by one organisation. It is less convenient in browsers and harder to inspect by eye. The pattern is familiar: REST optimises for openness and simplicity, GraphQL for flexible client-driven fetching, gRPC for performance and strict contracts inside a system.
+
+<PullQuote cite="A useful way to think about API styles">
+REST standardises the conversation, GraphQL lets the client shape the question, and gRPC optimises the wire. Choose by who your callers are and what they need.
+</PullQuote>
+
+<CompareTable head={['Style', 'Data format', 'Strength', 'Typical use']} rows={[['REST', 'JSON over HTTP', 'Simple, cacheable, universally understood', 'Public APIs and web services'], ['GraphQL', 'JSON, client-specified fields', 'Fetch exactly what a screen needs', 'Mobile and web app backends'], ['gRPC', 'Binary Protocol Buffers', 'Fast, typed, supports streaming', 'Internal microservice communication']]} />
+
+## A short history: from SOAP to the API economy
+
+Programmatic access to services predates the web, but the modern era began around 2000, when Salesforce and eBay exposed APIs and Fielding described REST. The early enterprise world favoured SOAP, a verbose XML protocol with elaborate standards, powerful but heavy enough that developers fled to simpler approaches. In the mid-2000s, services such as Flickr, Amazon and later Twitter offered REST-style APIs with JSON, and mashups, sites combining several APIs, became a genre. The smartphone era made APIs unavoidable, because every app needed a backend it could talk to. Payment companies then showed that developer experience itself was a product: clear documentation, test keys, predictable errors and idempotency turned an API into a competitive weapon. Today, banking regulation in Europe and elsewhere mandates APIs for account access, governments publish open data APIs, and AI models are consumed almost entirely through APIs, completing the shift from software you install to capabilities you call.
+
+## Security, reliability and limits
+
+An API is an attack surface, and the common failures are mundane. Broken access control, where changing an identifier in a URL reveals another customer's records, tops industry lists of API vulnerabilities. Excessive data exposure returns whole database objects when the client needed three fields. Missing rate limits invite scraping and credential stuffing. The defences are equally unglamorous: authenticate every request, authorise every object, validate input, encrypt with TLS, log and monitor, and test with the assumption that callers will send things the documentation never imagined.
+
+Reliability is the other half of the contract. Providers publish uptime commitments, run across multiple regions, and communicate incidents, while serious consumers design for failure anyway: timeouts on every call, retries with backoff for safe operations, circuit breakers that stop calling a failing dependency, and fallbacks that degrade gracefully. A flight-status feature that shows slightly old data during an outage serves travellers better than an error page. Finally, remember the human limits. Documentation is part of the API, examples are part of the API, and error messages are part of the API. The providers developers love are rarely those with the most features; they are those whose contract is clear, whose errors explain themselves, and whose promises hold. That is what makes an API good glue: strong, predictable, and invisible when it works.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [JSON Validator](https://meridianparagon.com/json-validator) — check that an API response body is valid JSON.
+- [JSON Schema Generator](https://meridianparagon.com/json-schema-generator) — generate a schema describing the shape of JSON data.
+- [Curl To Code Converter](https://meridianparagon.com/curl-to-code-converter) — turn a curl request into code in your language.
+- [Url Parser](https://meridianparagon.com/url-parser) — break an API endpoint URL into its component parts.
+- [Graphql Formatter](https://meridianparagon.com/graphql-formatter) — format GraphQL queries so they are easy to read.
+</ToolBox>
+
+## Sources and further reading
+
+- Roy Thomas Fielding, Architectural Styles and the Design of Network-based Software Architectures, University of California, Irvine, 2000.
+- RFC 9110, HTTP Semantics, Internet Engineering Task Force, 2022.
+- RFC 8259, The JavaScript Object Notation Data Interchange Format, Internet Engineering Task Force, 2017.
+- RFC 6749, The OAuth 2.0 Authorization Framework, Internet Engineering Task Force, 2012.
+- Leonard Richardson and Sam Ruby, RESTful Web Services, O'Reilly Media, 2007.
+- Arnaud Lauret, The Design of Web APIs, Manning Publications, 2019.
+- GraphQL Foundation and gRPC project documentation.
+- OWASP API Security Project, API Security Top 10.
