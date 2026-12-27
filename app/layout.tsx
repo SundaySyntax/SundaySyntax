@@ -9,6 +9,13 @@ export const metadata: Metadata = {
   title: { default: SITE_TITLE, template: `%s — ${SITE_NAME}` },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  keywords: ['computer science', 'algorithms', 'operating systems', 'internet', 'artificial intelligence', 'cybersecurity', 'databases', 'programming'],
+  authors: [{ name: 'Sunday Syntax Editors' }],
+  creator: 'Sunday Syntax Editors',
+  publisher: 'Sunday Syntax',
+  category: 'technology',
+  referrer: 'origin-when-cross-origin',
+  formatDetection: { email: false, address: false, telephone: false },
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
     other: process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION ? { 'msvalidate.01': process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION } : {},

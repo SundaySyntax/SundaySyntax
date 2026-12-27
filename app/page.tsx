@@ -15,8 +15,8 @@ export const metadata = pageMetadata({ title: SITE_TITLE, description: SITE_DESC
 export default function HomePage() {
   return <main id="home">
     <JsonLd data={{ '@context': 'https://schema.org', '@graph': [
-      { '@type': 'Organization', '@id': absoluteUrl('/#organization'), name: SITE_NAME, url: absoluteUrl('/') },
-      { '@type': 'WebSite', '@id': absoluteUrl('/#website'), name: SITE_NAME, url: absoluteUrl('/'), description: SITE_DESCRIPTION, publisher: { '@id': absoluteUrl('/#organization') } },
+      { '@type': 'Organization', '@id': absoluteUrl('/#organization'), name: SITE_NAME, url: absoluteUrl('/'), logo: { '@type': 'ImageObject', url: absoluteUrl('/icons/icon-512.png'), width: 512, height: 512 }, sameAs: ['https://github.com/SundaySyntax'] },
+      { '@type': 'WebSite', '@id': absoluteUrl('/#website'), name: SITE_NAME, url: absoluteUrl('/'), description: SITE_DESCRIPTION, inLanguage: 'en', publisher: { '@id': absoluteUrl('/#organization') } },
     ] }}/>
     <section className="wrap hero"><div><div className="eyebrow">Computer science journal · Est. 2026</div><h1>Computer science,<br/>clearly <em>explained.</em></h1><p className="hero-copy">Deep, readable guides to algorithms, systems, the internet, data, AI and security — researched carefully, written for curious readers everywhere.</p><div className="hero-meta"><div className="avatar-stack"><span className="avatar">SS</span></div><small><strong>Made for the curious.</strong><br/>New deep guides, every week.</small></div></div>
       <div className="hero-visual"><img src={photo(featured.image, 1200)} srcSet={photoSet(featured.image, [640, 960, 1200])} sizes="(max-width: 640px) 100vw, 560px" width={1200} height={860} fetchPriority="high" alt={featured.title}/><span className="hero-stamp">Editor's pick</span><div className="hero-caption"><span>Featured guide · {featured.readTime} min read</span><h3>{featured.title}</h3><Link href={`/posts/${featured.slug}/`}>Read the feature ↗</Link></div><div className="floating-note"><strong>04.28</strong>Issue / 2026</div></div>

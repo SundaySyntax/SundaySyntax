@@ -21,7 +21,7 @@ export function pageMetadata({ title, description, path, image = DEFAULT_IMAGE, 
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: url, types: feeds },
+    alternates: { canonical: url, types: feeds, languages: { en: url, 'x-default': url } },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1 } },
     openGraph: { type, siteName: SITE_NAME, locale: 'en_US', title, description, url, images },
     twitter: { card: 'summary_large_image', title, description, images },
