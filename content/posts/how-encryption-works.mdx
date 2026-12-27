@@ -1,0 +1,135 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Encryption Works: Keys, Ciphers and Trust Without Secrets
+
+Every day, a nurse in Manila sends a patient record to a hospital system, a shopkeeper in Accra accepts a mobile payment, and a student in Berlin messages a friend across the ocean. None of them share a private wire. Their data crosses equipment owned by strangers, yet it arrives unread by everyone except the intended recipient. That everyday miracle rests on encryption: mathematics that turns readable information into apparent noise, and back again, only for whoever holds the right key.
+
+Encryption is often described as locking a message in a box. The image is useful but incomplete. Modern cryptography does more than hide content. It proves who sent a message, detects tampering, lets strangers agree on a secret in public, and lets a browser in Dhaka know it is really talking to a bank rather than an impostor. This article explains how those pieces fit together, from ancient ciphers to the post-quantum algorithms now being standardised, and where ordinary people and programmers most often go wrong.
+
+<StatRow stats={[{value: '256 bits', label: 'the largest standard AES key size'}, {value: '1976', label: 'the year Diffie and Hellman published public-key ideas'}, {value: 'TLS 1.3', label: 'the current widely used web security protocol'}, {value: '0', label: 'secret keys a website needs to share with you in advance'}]} />
+
+## Plaintext, ciphertext, and the key
+
+Encryption takes plaintext, the readable message, and transforms it into ciphertext using an algorithm and a key. Decryption reverses the transformation with a key. The algorithm is normally public. Security rests on the key staying secret, an idea known as Kerckhoffs's principle, after the nineteenth-century cryptographer Auguste Kerckhoffs. A system that depends on nobody discovering how it works is fragile, because methods leak, get reverse-engineered, or are reinvented. A system that stays secure even when everything except the key is known can be studied openly by experts worldwide, and that scrutiny is exactly what gives modern ciphers their credibility.
+
+Key size explains why brute force fails. A 128-bit key has 2 to the power of 128 possible values, a number so large that trying them all is not a matter of patience or budget. Even checking a trillion keys per second would leave an attacker nowhere near finished within the age of the universe. Attackers therefore rarely attack strong mathematics directly. They steal keys, exploit software bugs, trick people, or find weaknesses in how encryption was applied. That pattern, strong core and vulnerable edges, runs through the whole subject.
+
+<KeyIdea title="The core idea">
+Good encryption assumes the attacker knows the method. Only the key is secret, and the key space is so vast that guessing is hopeless. Real failures usually come from stolen keys, bad randomness, or careless implementation, not from breaking the cipher itself.
+</KeyIdea>
+
+## A short history: from Caesar to Enigma to DES
+
+Julius Caesar is said to have shifted each letter of a message by a fixed number of places in the alphabet. With only 25 possible shifts, anyone who suspects the method can try them all in minutes. For centuries, ciphers remained variations on substitution and transposition, and codebreakers answered with frequency analysis: in English, the letter e appears far more often than z, so a substitution cipher leaks the shape of the language underneath.
+
+The twentieth century mechanised both sides. Germany's Enigma machine used rotating rotors to change the substitution with every keystroke, producing a cipher that seemed unbreakable. At Bletchley Park in England, a large team including Alan Turing and many women working as codebreakers, linguists, and machine operators built methods and machines, notably the Bombe, to exploit Enigma's design flaws and operator habits. Their work is a permanent reminder that a cipher is only one part of a system; procedures and human behaviour matter just as much.
+
+After the war, computing made strong encryption a matter of mathematics and standards. The Data Encryption Standard, DES, adopted in the United States in 1977, used a 56-bit key. That was respectable then and hopeless later: by the late 1990s, specialised machines could brute-force DES keys in days, then hours. Its successor had to be stronger, public, and fast in both hardware and software. The result was the Advanced Encryption Standard.
+
+## Symmetric encryption: one key, both directions
+
+In symmetric encryption, the same secret key encrypts and decrypts. It is fast, suitable for bulk data, and the workhorse inside almost every secure connection. The challenge is obvious: both sides need the key, and getting it to them safely is the hard part. Symmetric ciphers answer the question of how to protect data once a secret exists. Other techniques, covered below, answer how the secret is established in the first place.
+
+AES, the Advanced Encryption Standard, was selected by the US National Institute of Standards and Technology in 2001 after a public competition, from a design by Belgian cryptographers Joan Daemen and Vincent Rijmen. It works on blocks of 128 bits, applying repeated rounds of substitution, shuffling, and mixing with key material. Key sizes of 128, 192, and 256 bits are standard. Modern processors include dedicated AES instructions, so encrypting a disk or a video stream costs little performance. No practical attack breaks full AES; researchers have found only theoretical shortcuts far beyond feasible computation.
+
+ChaCha20 is the other name you will meet often. Designed by Daniel J. Bernstein, it is a stream cipher: it generates a pseudorandom stream of bits from a key and a unique nonce, then combines that stream with the plaintext using exclusive-or. It performs well in software on devices without AES hardware, which is why it is common on phones. In practice it is paired with the Poly1305 authenticator as ChaCha20-Poly1305, so tampering is detected as well as content hidden.
+
+<Callout title="Encryption alone is not enough" tone="green">
+Hiding data is only half the job. Without authentication, an attacker who cannot read a message may still flip bits and change its meaning. Modern designs use authenticated encryption, such as AES-GCM or ChaCha20-Poly1305, which fails loudly if ciphertext was altered.
+</Callout>
+
+Modes of operation matter too. AES encrypts fixed-size blocks, so longer messages need a mode that chains blocks together safely, with a fresh random or unique value called an initialisation vector or nonce for each message. Reusing a nonce with the same key in modes such as AES-GCM or ChaCha20-Poly1305 can leak information and, in the GCM case, undermine authentication. Many real-world failures trace back to this kind of detail rather than to the cipher.
+
+## Hashing is not encryption
+
+Hash functions are constantly confused with encryption, so the distinction is worth stating plainly. Encryption is reversible with a key. Hashing is a one-way fingerprint: SHA-256 takes input of any length and produces a 256-bit digest, and there is no key and no decryption step. Change one character of the input and the digest changes completely. Given only a digest, finding an input that produces it should be infeasible, and finding two inputs with the same digest, a collision, should be infeasible too.
+
+Hashes serve integrity and storage. A downloaded file can be checked against a published digest to confirm it arrived intact. Passwords should never be stored as plaintext or with reversible encryption; servers store a salted, deliberately slow password hash using algorithms such as Argon2 or bcrypt, so that a stolen database does not hand attackers everyone's password. The salt, a unique random value per password, defeats precomputed tables, and the slowness raises the cost of guessing.
+
+A message authentication code, or MAC, sits between hashing and signatures. HMAC combines a hash function with a secret key, letting two parties who share that key confirm a message is authentic and unchanged. It proves the sender held the key, but because both sides hold it, it cannot prove to a third party which of them sent the message. That limitation leads directly to public-key cryptography.
+
+## Asymmetric encryption: a public key and a private key
+
+Public-key cryptography, introduced in the 1970s by Whitfield Diffie, Martin Hellman, and Ralph Merkle, and independently at the British GCHQ by James Ellis, Clifford Cocks, and Malcolm Williamson, rests on a striking idea: a key pair in which one half can be published to the world. Anyone can encrypt a message with your public key, but only your private key, which never leaves your device, can decrypt it. The two keys are mathematically linked, yet deriving the private key from the public one is computationally infeasible.
+
+RSA, named for Ron Rivest, Adi Shamir, and Leonard Adleman, builds on factoring. Multiplying two large prime numbers is easy; factoring the product back into those primes is, for sufficiently large numbers, beyond practical reach. An RSA public key contains such a product, and the private key depends on the hidden primes. RSA keys are large, commonly 2048 or 3072 bits, and operations are comparatively slow, so RSA is used to protect small items such as session keys or to sign data, not to encrypt whole files directly.
+
+Elliptic curve cryptography achieves similar security with much smaller keys. It works with points on a mathematical curve and the difficulty of reversing repeated point operations, the elliptic curve discrete logarithm problem. A 256-bit elliptic curve key offers security roughly comparable to a 3072-bit RSA key, which means faster operations and smaller messages, a real advantage on phones and embedded devices. Curve25519 and its relatives are now common choices for key agreement and signatures.
+
+<CompareTable head={['Question', 'Symmetric', 'Asymmetric']} rows={[['Keys', 'One shared secret key', 'A public key and a private key'], ['Speed', 'Fast, suited to bulk data', 'Slower, used for keys and signatures'], ['Examples', 'AES, ChaCha20', 'RSA, elliptic curves'], ['Main problem', 'Sharing the secret safely', 'Knowing whose public key it really is'], ['Typical role', 'Encrypt the actual data', 'Agree keys, prove identity']]} />
+
+## Key exchange: agreeing a secret in public
+
+Diffie-Hellman key exchange solves the sharing problem with an elegant trick. Two parties each choose a private random value and send a public value derived from it. Each then combines their own private value with the other's public value and, by the mathematics, both arrive at the same shared secret. An eavesdropper who recorded both public values cannot feasibly compute that secret. The classic analogy uses mixing paint: each person adds a secret colour to a shared base and exchanges the result, then adds their secret again to reach an identical final colour that an observer cannot unmix.
+
+Modern protocols use elliptic curve Diffie-Hellman, often with ephemeral keys generated fresh for each session and discarded afterwards. That gives forward secrecy: even if a server's long-term private key is stolen later, recordings of past sessions cannot be decrypted, because the session keys no longer exist. It is one of the most valuable properties in modern protocol design, and a major reason TLS 1.3 insists on it.
+
+<PullQuote cite="A summary of Kerckhoffs's principle">
+The system should be secure even if everything about it, except the key, is public knowledge.
+</PullQuote>
+
+## Digital signatures: proof of who said it
+
+Run public-key mathematics in the other direction and you get signatures. The signer hashes a message and processes that hash with their private key to produce a signature. Anyone with the public key can verify that the signature matches the message and could only have been produced by the holder of the private key. Change a single character and verification fails. Signatures therefore provide authenticity and integrity, and they are the basis of software updates, signed documents, and the certificates described next.
+
+Common signature schemes include RSA signatures, ECDSA on elliptic curves, and Ed25519, a fast and carefully designed scheme with small keys and signatures. Care is needed in implementation: ECDSA, for instance, depends on a fresh secret random value for each signature, and reusing or leaking that value can expose the private key. Well-tested libraries exist precisely so that each developer does not have to rediscover these traps alone.
+
+## Certificates and PKI: whose key is this, anyway?
+
+A public key by itself proves nothing about identity. An attacker can generate a key pair and claim the public key belongs to your bank. Certificates solve this by binding a public key to a name, with that binding signed by a certificate authority, or CA, that browsers and operating systems trust. The wider system of authorities, policies, and revocation is called public key infrastructure, or PKI.
+
+When your browser connects to a site, the server presents a certificate chain leading back to a trusted root authority. The browser checks the signatures, the expiry date, and that the name on the certificate matches the site you requested. Only then does the padlock appear. Certificate transparency logs add a public record of issued certificates, so a domain owner can notice if some authority has issued a certificate for their name without permission. Shorter certificate lifetimes and automated renewal, popularised by Let's Encrypt, have reduced the damage a stolen key or a forgotten expiry can do.
+
+<KeyIdea title="What trust means here">
+A certificate does not say a website is honest. It says a trusted authority verified that this key belongs to whoever controls this domain name. Encryption gives you a private channel; the certificate tells you who is at the other end of it.
+</KeyIdea>
+
+## The TLS handshake, step by step
+
+Transport Layer Security, TLS, is where all of these pieces meet. It protects web traffic as HTTPS and also secures email, messaging transports, and many other connections. A TLS 1.3 handshake is fast, typically a single round trip before encrypted data flows.
+
+<StepList steps={[{title: 'Client hello', body: 'Your browser announces the TLS versions and cipher suites it supports, sends random data, and includes its ephemeral Diffie-Hellman public value so key agreement can start immediately.'}, {title: 'Server hello and certificate', body: 'The server chooses parameters, sends its own ephemeral public value, and presents its certificate chain for the domain you requested.'}, {title: 'Authentication', body: 'The browser verifies the certificate chain and name. The server signs the handshake transcript with its private key, proving it holds the key named in the certificate.'}, {title: 'Session keys', body: 'Both sides derive the same shared secret from the ephemeral values and expand it into symmetric keys. The ephemeral private values are then discarded, giving forward secrecy.'}, {title: 'Encrypted traffic', body: 'Application data now travels under authenticated encryption, typically AES-GCM or ChaCha20-Poly1305, with each record checked for tampering before it is accepted.'}]} />
+
+Notice the division of labour. Asymmetric cryptography and certificates establish identity and agree a secret. Symmetric cryptography carries the actual data at speed. Hashes bind the handshake together so neither side can be tricked into accepting weaker parameters than it offered. Remove any piece and the guarantees collapse, which is why protocol design is treated with such caution and why TLS 1.3 removed older options that had caused repeated trouble.
+
+## End-to-end encryption: removing the middleman
+
+TLS protects data between your device and a server. The server can still read it. End-to-end encryption goes further: messages are encrypted on the sender's device and decrypted only on the recipient's device, so the service carrying them handles ciphertext it cannot read. Modern messaging apps built on the Signal Protocol use this model, with ratcheting keys that change as the conversation proceeds, limiting the damage if a device key is later compromised.
+
+This design shifts trust rather than abolishing it. Users must trust the app's code, the safety of their own devices, and ideally verify each other's identity keys through safety numbers or similar checks. Backups deserve attention too: an encrypted chat whose backup sits unencrypted in cloud storage is only as private as that backup. Metadata, such as who contacted whom and when, may still be visible to the provider even when content is not.
+
+## The quantum threat and post-quantum cryptography
+
+A sufficiently large quantum computer running Shor's algorithm could factor RSA-sized numbers and solve the discrete logarithm problems behind Diffie-Hellman and elliptic curves. That would break the public-key systems the internet relies on. No such machine exists today, and building one is a formidable engineering challenge, but the risk has a long shadow: an adversary can record encrypted traffic now and decrypt it years later if the capability arrives. For secrets that must stay secret for decades, that harvest-now, decrypt-later threat is already relevant.
+
+Symmetric ciphers fare better. Grover's algorithm would speed up key search, but the practical answer is simply longer keys; AES-256 retains a comfortable margin. Hash functions are similarly resilient with adequate output sizes. The urgent work is replacing key exchange and signatures. In 2024, the US National Institute of Standards and Technology published the first post-quantum standards, including ML-KEM for key encapsulation and ML-DSA for signatures, based on lattice mathematics believed to resist quantum attack. Browsers and large platforms have begun deploying hybrid key exchange, combining a classical method with a post-quantum one so that security holds if either survives.
+
+<Callout title="Why migrate before quantum computers arrive" tone="orange">
+Standards, libraries, certificates, and hardware take years to update across the whole internet. Starting early, with hybrid designs that keep classical security as a floor, avoids a rushed and risky transition later.
+</Callout>
+
+## Common mistakes that break good encryption
+
+Most breaches involving encryption are not mathematical defeats. People reuse passwords across sites, so one leak opens many accounts. Developers invent their own ciphers or protocols instead of using reviewed libraries. Random numbers come from predictable sources, making keys guessable. Nonces repeat. Certificates expire, or warnings about them are trained away by habit. Private keys are committed to public code repositories, copied into backups, or left on laptops without disk encryption. Each failure is mundane, and each defeats strong mathematics completely.
+
+The defences are equally mundane and highly effective. Use unique passwords with a password manager and multi-factor authentication. Keep software updated so known flaws are patched. Prefer established protocols such as TLS 1.3 and reviewed libraries over home-made designs. Protect private keys as carefully as the data they guard, and encrypt disks and backups so a stolen device is an inconvenience rather than a catastrophe. For organisations, inventory where cryptography is used, so algorithms can be replaced when standards move, as they are moving now toward post-quantum methods.
+
+Encryption, done well, is almost invisible. A payment clears in Nairobi, a medical record opens in Manila, a message crosses an ocean unread. Behind that calm surface sit public algorithms tested by rivals, keys too large to guess, certificates that name the other end of the connection, and protocols that assume attackers are listening. Trust without secrets sounds like a paradox. It is, instead, one of the finest pieces of applied mathematics in daily life.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [HMAC Generator](https://meridianparagon.com/hmac-generator) — compute a keyed hash and see how a shared secret authenticates a message.
+- [JWT Decoder](https://meridianparagon.com/jwt-decoder) — inspect the header and claims inside a signed JSON Web Token.
+- [Ascii85 Base32 Converter](https://meridianparagon.com/ascii85-base32-converter) — convert between text encodings and notice encoding is not encryption.
+- [HTML Entity Encoder](https://meridianparagon.com/html-entity-encoder) — encode characters for safe display in web pages.
+- [Random String Generator](https://meridianparagon.com/random-string-generator) — generate random strings and think about why key randomness matters.
+</ToolBox>
+
+## Sources and further reading
+
+- Bruce Schneier, Applied Cryptography, Wiley.
+- Jean-Philippe Aumasson, Serious Cryptography, No Starch Press.
+- Christof Paar and Jan Pelzl, Understanding Cryptography, Springer.
+- US National Institute of Standards and Technology, FIPS 197 for AES and the post-quantum standards FIPS 203, 204, and 205.
+- Internet Engineering Task Force, RFC 8446 for TLS 1.3 and RFC 8439 for ChaCha20 and Poly1305.
+- Whitfield Diffie and Martin Hellman, New Directions in Cryptography, IEEE Transactions on Information Theory, 1976.

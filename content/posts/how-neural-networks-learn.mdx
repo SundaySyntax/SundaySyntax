@@ -1,0 +1,133 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Neural Networks Learn: Weights, Gradients and Backpropagation
+
+A network that recognises a cat in a photograph, translates a sentence from Portuguese into Japanese, or forecasts electricity demand in Lagos was not given rules for doing any of those things. Nobody wrote down what a cat's ear looks like in code. The network began as a large pile of numbers chosen almost at random, was shown example after example, and was corrected after each mistake until the numbers settled into a configuration that works well. Learning here is not a metaphor. It is a mechanical process with a direction, a step size, and a measurable rate of progress.
+
+Three ideas carry the whole process. A network is a function: numbers go in, layers of simple arithmetic transform them, numbers come out. A loss function scores how wrong the output is. Backpropagation then works out how each internal number contributed to that error, so every number can be nudged in the direction that would have made the answer slightly better. Repeat that loop millions of times and a random pile of arithmetic becomes a system that classifies images, recognises speech, or writes fluent text.
+
+<StatRow stats={[{value: '1958', label: 'year Frank Rosenblatt introduced the perceptron'}, {value: '1986', label: 'year backpropagation was popularised in Nature'}, {value: '2012', label: 'year AlexNet won the ImageNet competition'}, {value: '60 million', label: 'parameters in AlexNet, roughly'}]} />
+
+## A machine made of adjustable numbers
+
+Strip away the biological language and a neural network is a parameterised function. Its behaviour depends on adjustable numbers called parameters, and learning means searching for values of those numbers that make the function behave well. For image classification, the input might be the red, green, and blue values of every pixel and the output a score for each of a thousand categories. For a rainfall forecast in Mumbai, the input might be recent weather readings and the output a single number. The task changes; the learning machinery stays much the same.
+
+The architecture is the shape of the function: how many layers, how wide, how connected. Training is the search through parameter values for that shape. Data constrains the search, because a function with a hundred million adjustable numbers can fit accidents of the training examples as easily as real patterns.
+
+<KeyIdea title="The central idea">
+A neural network is a function controlled by adjustable numbers. Learning is a guided search for numbers that make its outputs match the answers we want, using the gradient of an error measure to decide which way to move.
+</KeyIdea>
+
+## Inside one neuron: weights and biases
+
+The basic unit is simple. A neuron receives input numbers, multiplies each by a weight, adds the products, adds one extra number called a bias, and passes the result through an activation function. If the inputs are x1, x2, and x3, the weights w1, w2, and w3, and the bias b, the neuron computes z = w1x1 + w2x2 + w3x3 + b, then outputs some function of z.
+
+Each weight says how much attention the neuron pays to one input, and in which direction. A large positive weight means increasing that input strongly increases z; a negative weight means the opposite; a weight near zero means the input is effectively ignored. The bias sets the threshold: how much total evidence the neuron needs before it responds strongly. A neuron weighing whether a scan shows a particular finding might emphasise certain image features through its weights, while its bias sets how cautious it is about saying yes.
+
+One neuron alone can only draw a straight boundary through its input space. It can learn that higher income and lower debt make a loan safer, weighting the two against each other, but it cannot capture interactions, such as a factor that matters only when another is present. That is why networks stack many neurons, and why the activation function between them matters so much.
+
+## Activation functions: where the bending happens
+
+If every neuron only computed a weighted sum, stacking layers would accomplish nothing, because a weighted sum of weighted sums is still a weighted sum. A hundred-layer network would collapse into the equivalent of one layer. The activation function prevents that collapse by adding a bend, a nonlinearity, after each weighted sum. With bends in place, layers compose: early layers detect simple patterns, later layers combine them into more abstract ones, and the overall function can curve around complicated shapes in the data.
+
+Older activations such as sigmoid and tanh squash their input into a bounded range, between zero and one for sigmoid and between minus one and one for tanh. Both saturate: when the input is very large or very small, the output barely changes, so the gradient, the signal used for learning, nearly vanishes. The rectified linear unit, ReLU, is simpler: output the input if it is positive, otherwise zero. Gradients flow undiminished on the active side and computation is cheap, which is why ReLU and relatives such as leaky ReLU and GELU dominate hidden layers today. Before ReLU, deep networks were notoriously hard to train, and many researchers blamed depth itself. Much of the problem was really the learning signal being strangled by saturating activations.
+
+<Callout title="Why nonlinearity is not optional" tone="green">
+Without an activation function, depth adds nothing: any stack of weighted sums equals one weighted sum. The bend after each layer allows curved boundaries, interactions between features, and hierarchies of patterns.
+</Callout>
+
+## Layers: from raw input to a decision
+
+Neurons are organised into layers. The input layer is the data itself as numbers. Hidden layers transform those numbers step by step. The output layer produces final scores whose form depends on the task: one score per category for classification, often converted by the softmax function into values that sum to one and read as probabilities, or a single unrestricted number for regression, such as a house price in Toronto.
+
+Deep refers to having many hidden layers, and depth buys composition. In an image network, early layers tend to respond to edges and colour contrasts, middle layers to textures and parts such as wheels or eyes, and later layers to whole objects. Nobody instructs the network to organise itself this way; the hierarchy emerges because it reuses computation efficiently. Architectures wire layers differently for different data. Convolutional networks share weights across positions in an image, reflecting that a cat in the corner is still a cat. Recurrent networks process sequences step by step. Transformers let every element of a sequence attend directly to every other element. The wiring differs, but all are trained the same way: measure the error, compute gradients, adjust parameters.
+
+## Loss functions: putting a number on being wrong
+
+Learning needs a score for wrongness that is smooth enough to guide improvement. The loss function takes the network's output and the correct answer and returns one number: low when the output is close, high when it is far off. Training is then an optimisation problem: find parameters that make the average loss over the training examples as small as possible.
+
+For regression, mean squared error averages the squared differences between predictions and true values, punishing large errors far more than small ones. That suits a delivery firm in Nairobi forecasting journey times if one hour-long miss costs more than many small ones; if every minute costs the same, mean absolute error matches better. For classification, the standard is cross-entropy, which measures how surprised the model should be by the correct answer given the probabilities it assigned. Assign 90 percent to bicycle when the photograph shows one and the loss is small; assign 1 percent and it is large, growing sharply as the probability nears zero. Cross-entropy thus pushes the network to be right and confident, though it can also encourage overconfidence on unfamiliar inputs, a calibration risk when outputs guide medical or financial decisions.
+
+<KeyIdea title="Loss is a design decision">
+The loss function defines what counts as a mistake and how much each kind costs. A network will faithfully optimise whatever you measure, including the parts you did not think about.
+</KeyIdea>
+
+## Gradient descent and the learning rate
+
+Picture the loss as a landscape. Each point is a complete setting of every parameter, and the height is the loss those parameters produce. Training starts at a random point, high on a hillside, and aims for a low valley. The landscape may have millions of dimensions, yet the strategy from calculus still works: compute the gradient, the vector of partial derivatives pointing in the direction of steepest increase, and step the opposite way. Each parameter is updated by subtracting the learning rate multiplied by its partial derivative. If increasing a weight would increase the loss, the update reduces it; if increasing it would help, the update increases it. Like a walker feeling the slope in fog, the network descends by always stepping downhill.
+
+The learning rate sets the step size and is arguably the most important training setting. Too small and progress crawls, perhaps never travelling far enough to reach a good valley. Too large and each step overshoots, bouncing across the valley or climbing the far wall, so the loss oscillates or explodes. Practitioners often start with a moderately large rate and reduce it over time: big strides early, when the direction is clear, careful steps later for fine adjustment. Watching a loss curve is largely watching whether the learning rate is behaving.
+
+<Callout title="A common beginner surprise" tone="orange">
+If the loss jumps to an enormous value or becomes not-a-number early in training, the learning rate is usually too high. The mathematics is not broken; the steps are larger than the landscape allows.
+</Callout>
+
+## Backpropagation: assigning credit with the chain rule
+
+Gradient descent needs the partial derivative of the loss with respect to every parameter. Wiggling each parameter in turn and remeasuring the loss would need one full pass per parameter, hopeless with billions of them. Backpropagation instead exploits the structure of the computation and the chain rule. The forward pass runs the input through the network, storing intermediate values. The backward pass then works from output to input, asking at each stage how much the loss would change if that intermediate value changed slightly.
+
+Sensitivities multiply along a path. If the loss is sensitive to the output, the output to a hidden neuron, and that neuron to one of its weights, then the sensitivity of the loss to that weight is the product of the three. Backpropagation organises this bookkeeping so each quantity is computed once and reused, making the backward pass cost about as much as the forward pass rather than scaling with the number of parameters. Automatic differentiation libraries do this bookkeeping for you: define the forward computation and the framework derives the backward pass. The same machinery trains a small network on a laptop in Accra and a large model in a data centre, differing in scale rather than principle. Backpropagation is not a claim about how brains learn. It is an efficient way to compute gradients for a differentiable function.
+
+<PullQuote cite="A useful way to think about backpropagation">
+Backpropagation is bookkeeping for blame: it works out, for every number in the network, how much that number contributed to the final error.
+</PullQuote>
+
+## Batches and epochs
+
+Computing the gradient over the whole dataset before each update is usually impractical, so training uses mini-batches, small groups of perhaps 32 or 256 examples whose average gradient estimates the true gradient. One full pass through the dataset is an epoch, and training runs for many epochs, shuffling example order between passes. The noise from sampling is useful: because each batch estimates the downhill direction slightly differently, the path zigzags and can escape shallow, poor valleys. Larger batches give cleaner estimates and use parallel hardware efficiently; smaller batches update more often and inject more noise. Balancing batch size, learning rate, and budget is much of the practical craft.
+
+<StepList steps={[{title: 'Forward pass', body: 'A mini-batch flows through the network, producing predictions and storing intermediate values.'}, {title: 'Measure the loss', body: 'The loss function compares predictions with correct answers and returns one number for the batch.'}, {title: 'Backward pass', body: 'Backpropagation applies the chain rule from output to input, computing a gradient for every parameter.'}, {title: 'Update', body: 'The optimiser steps each weight and bias against its gradient, scaled by the learning rate.'}, {title: 'Repeat', body: 'The next batch is drawn, for many epochs, until validation performance stops improving.'}]} />
+
+## Overfitting and regularisation
+
+A network can drive training loss very low by memorising the training examples, noise included, while doing poorly on new ones. That is overfitting, and detecting it needs data the network never trained on. Data is split into training, validation, and test sets: validation guides choices such as when to stop, and the test set gives a final honest estimate. If training loss keeps falling while validation loss rises, the network has stopped learning the pattern and started learning the particulars.
+
+Regularisation discourages memorisation. Weight decay penalises large weights, favouring simpler functions. Dropout randomly switches off a fraction of neurons on each training step, forcing redundant representations instead of reliance on one pathway. Data augmentation expands the dataset artificially: photographs are cropped or flipped, audio shifted, text paraphrased. Early stopping halts training when validation performance plateaus. None of this changes the core algorithm; all of it biases the search toward solutions that hold up on unseen data, the only performance that matters outside the laboratory.
+
+## Optimisers: SGD, momentum, and Adam
+
+Plain gradient descent treats every parameter alike, but landscapes are uneven: some directions are steep, others nearly flat. Stochastic gradient descent, SGD, is gradient descent on mini-batches. Adding momentum keeps some memory of previous steps, like a ball rolling downhill, smoothing zigzags and speeding movement along consistent directions. Adam, introduced by Diederik Kingma and Jimmy Ba in 2014, adapts the effective learning rate per parameter, tracking running averages of gradients and their squares so parameters with large gradients take smaller steps and those with small or infrequent gradients take relatively larger ones. Adam is a strong, forgiving default, especially for language models. Carefully tuned SGD with momentum still often generalises slightly better in image classification. These are engineering choices with measurable consequences, not doctrine.
+
+<CompareTable head={['Optimiser', 'Idea', 'Often chosen when']} rows={[['SGD', 'Step against the mini-batch gradient', 'Simple baselines'], ['SGD with momentum', 'Accumulate velocity from past gradients', 'Image classification, carefully tuned'], ['Adam', 'Adapt step size per parameter', 'Language models, reliable convergence']]} />
+
+## Vanishing gradients
+
+Backpropagation multiplies sensitivities along a path, so long chains can shrink the gradient toward zero or blow it up. If each layer multiplies by less than one, early layers receive almost no instruction and barely learn: the vanishing gradient problem. Factors above one cause exploding gradients and instability. For years this limited depth, especially in recurrent networks where the chain stretches across time steps.
+
+Several fixes combined to loosen the constraint. ReLU keeps gradients intact on its active side. Careful initialisation, associated with Xavier Glorot, Yoshua Bengio, and Kaiming He, sets starting weights so signal magnitude survives across layers. Residual connections, from ResNet by Kaiming He and colleagues in 2015, give gradients a shortcut past layers, making hundred-layer networks trainable. Normalisation layers stabilise activation distributions, and gated designs such as LSTM, from Sepp Hochreiter and Jürgen Schmidhuber in 1997, protect information across long sequences. Depth became practical through this accumulation, not one breakthrough.
+
+## GPUs and the scale of training
+
+Network arithmetic is dominated by matrix multiplication, exactly what graphics processing units, GPUs, do in parallel to render images. Thousands of simple operations at once suit both forward and backward passes. GPU training, shown dramatically by AlexNet in 2012, turned weeks of experiment into days and changed what researchers could attempt. Scale then became a variable of its own: larger models, more data, and more computation have repeatedly improved performance, a pattern studied in scaling-law research.
+
+The costs are real: large runs consume substantial electricity and money, and the biggest hardware clusters sit with a few companies and countries, while groups in much of Africa, South Asia, and Latin America work with tighter budgets. Efficiency keeps improving through better architectures, mixed-precision arithmetic, and distilling large models into smaller ones for phones.
+
+## A short history: perceptron, winter, AlexNet
+
+Frank Rosenblatt introduced the perceptron in 1958, a single-layer device that learned simple classifications, and publicity ran ahead of its abilities. In 1969 Marvin Minsky and Seymour Papert showed in Perceptrons that one layer cannot represent even XOR, the pattern true when exactly one input is true. The result was correct for single layers, but its reception helped dry up funding for years, a period called a neural network winter. Multi-layer networks could represent XOR easily; what was missing was a practical way to train hidden layers.
+
+Backpropagation supplied it. Versions appeared in several places, and the 1986 Nature paper by David Rumelhart, Geoffrey Hinton, and Ronald Williams showed that such networks learn useful internal representations. Work continued, notably Yann LeCun and colleagues' convolutional networks for document recognition, but limited data and computation kept neural networks a minority approach. The turning point was 2012, when Alex Krizhevsky, Ilya Sutskever, and Geoffrey Hinton won the ImageNet competition by a wide margin with AlexNet, a deep convolutional network trained on GPUs with ReLU and dropout. Vision, speech, and translation were reshaped within years, and the transformer architecture of 2017 did the same for language. The mathematics is largely that of 1986; what changed was data, computation, and practical technique.
+
+## What learning does and does not mean
+
+It is tempting to say a trained network understands its task, and sometimes that shorthand is harmless. The mechanism is narrower: parameters were adjusted to reduce a loss on examples from some distribution. When new inputs resemble that distribution, performance can be excellent. When they differ, in lighting, dialect, demographics, equipment, or deliberate adversarial tweaks, performance can fall sharply. A system trained on scans from one country's hospitals may falter on another's; speech recognition trained on a few accents may serve other speakers poorly. These failures are what the mathematics predicts when examples do not cover the world the system meets. Keeping the mechanism in view protects against hype and dismissal alike, and points to the right questions for any claim: what was the loss, what was the data, what was held out, and what happens when the world shifts?
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Gradient Maker](https://meridianparagon.com/gradient-maker) — build colour gradients and see values change smoothly between points.
+- [Fraction Calculator](https://meridianparagon.com/fraction-calculator) — practise the arithmetic behind weights and proportions.
+- [Percentage Increase Decrease Calculator](https://meridianparagon.com/percentage-increase-decrease-calculator) — measure how much a loss fell between runs.
+- [Image To Text](https://meridianparagon.com/image-to-text) — try optical character recognition, a classic network task.
+- [Color Converter](https://meridianparagon.com/color-converter) — convert colour formats like the pixel values networks consume.
+</ToolBox>
+
+## Sources and further reading
+
+- Ian Goodfellow, Yoshua Bengio, and Aaron Courville, Deep Learning, MIT Press, 2016.
+- Michael Nielsen, Neural Networks and Deep Learning, Determination Press, 2015.
+- David E. Rumelhart, Geoffrey E. Hinton, and Ronald J. Williams, Learning representations by back-propagating errors, Nature, 1986.
+- Alex Krizhevsky, Ilya Sutskever, and Geoffrey E. Hinton, ImageNet Classification with Deep Convolutional Neural Networks, NeurIPS, 2012.
+- Marvin Minsky and Seymour Papert, Perceptrons, MIT Press, 1969.
+- Diederik P. Kingma and Jimmy Ba, Adam: A Method for Stochastic Optimization, ICLR, 2015.
+- Kaiming He and colleagues, Deep Residual Learning for Image Recognition, CVPR, 2016.
+- Sepp Hochreiter and Jürgen Schmidhuber, Long Short-Term Memory, Neural Computation, 1997.

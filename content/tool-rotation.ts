@@ -414,10 +414,16 @@ export const assignments: Record<string, string[]> = {
   "cybersecurity-fundamentals": ["password-strength-checker", "password-generator", "sha-hash-generator", "ssl-checker", "bcrypt-generator"],
   "how-search-engines-work": ["url-encoder", "meta-tag-generator", "robots-txt-sitemap-generator", "keyword-density-checker", "serp-preview"],
   "distributed-systems-explained": ["ulid-nanoid-generator", "cron-expression-explainer", "api-tester", "webhook-tester", "http-status-code-reference"],
+  "how-cpus-work": ["stopwatch", "countdown-timer", "power-converter", "energy-converter", "percentage-calculator"],
+  "how-encryption-works": ["hmac-generator", "jwt-decoder", "ascii85-base32-converter", "html-entity-encoder", "random-string-generator"],
+  "how-version-control-works": ["gitignore-generator", "code-diff-checker", "markdown-editor", "slug-generator", "json-diff"],
+  "how-web-browsers-work": ["html-minifier", "css-minifier", "javascript-minifier", "favicon-generator", "open-graph-preview"],
+  "how-neural-networks-learn": ["gradient-maker", "fraction-calculator", "percentage-increase-decrease-calculator", "image-to-text", "color-converter"],
+  "recursion-and-dynamic-programming": ["compound-interest-calculator", "half-life-calculator", "ratio-calculator", "number-to-words", "roman-numeral-converter"],
 };
 
 /** Index into ALL_TOOLS where the next rotation fill should start. */
-export const rotationCursor = 60;
+export const rotationCursor = 90;
 
 export const usedToolSlugs = new Set(Object.values(assignments).flat());
 

@@ -1,0 +1,137 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How CPUs Work: Instructions, Pipelines and the Billion-Transistor Dance
+
+A student in Jakarta opens a spreadsheet, a doctor in Toronto checks a scan, and a bus driver in Lagos glances at a navigation map. In each case a small chip is doing something that sounds almost absurd when stated plainly: it is following a list of very simple instructions, billions of times per second, and from that repetition comes everything we recognise as computing. Photographs, games, bank transfers, weather models, and video calls are not separate kinds of magic. They are long sequences of additions, comparisons, moves, and decisions, carried out by hardware that understands almost nothing about the task in front of it.
+
+That chip is the central processing unit, or CPU. It is tempting to picture it as a tiny brain, but the picture misleads. A CPU has no understanding, no intention, and no memory of what a photograph means. What it has is speed, precision, and an ability to repeat a simple cycle without tiring or making arithmetic mistakes. Programmers, compilers, and operating systems turn human goals into instructions simple enough for that cycle. The CPU then executes those instructions so fast that the result feels intelligent.
+
+<StatRow stats={[{value: '1971', label: 'the year Intel released the 4004, an early microprocessor'}, {value: '3 GHz', label: 'three billion clock cycles per second, a common modern speed'}, {value: '64 bits', label: 'the width of registers in mainstream modern CPUs'}, {value: 'billions', label: 'of transistors on a high-end modern processor die'}]} />
+
+## The basic contract: instructions in, results out
+
+A program, at the level the CPU sees it, is a sequence of instructions stored in memory as numbers. Each instruction is a pattern of bits. Some bits say what operation to perform. Other bits say where the operands are, or carry a small constant value directly. An instruction might mean add the contents of two registers, load a value from memory, compare two numbers, or jump to a different part of the program if the last comparison came out a certain way.
+
+The CPU does not read source code. By the time a program runs, compilers and assemblers have translated it into machine code for a particular instruction set architecture, usually shortened to ISA. The ISA is the contract between software and hardware. It defines the instructions available, the registers, how memory is addressed, and what happens when something goes wrong. Two processors can implement the same ISA in very different ways internally, one sipping power in a phone and another drawing a hundred watts in a workstation, yet run the same programs.
+
+<KeyIdea title="The core idea">
+A CPU is not smart. It is fast, literal, and tireless. It fetches simple instructions from memory, carries them out exactly as specified, and repeats the cycle billions of times per second. Everything complex about computing is built by arranging those simple steps well.
+</KeyIdea>
+
+## Fetch, decode, execute: the heartbeat
+
+At the centre of every CPU is a loop so fundamental that textbooks give it three verbs: fetch, decode, execute. First, the CPU fetches the next instruction from memory. It knows where to look because a special register, the program counter, holds the address of the next instruction. After fetching, the program counter normally advances to the following instruction, unless the current one is a jump that redirects it elsewhere.
+
+Second, the CPU decodes the instruction. Decoding means interpreting the bit pattern: which operation is this, which registers are involved, is there a memory address to calculate, is there a constant embedded in the instruction? In simple processors, decoding is a matter of logic circuits recognising patterns. In modern high-performance processors, decoding can be far more elaborate, because complex instructions are broken into smaller internal operations, often called micro-operations, that the rest of the machine can schedule flexibly.
+
+Third, the CPU executes. For an arithmetic instruction, operands are sent to the arithmetic logic unit, the ALU, which adds, subtracts, compares, or performs bitwise operations such as AND, OR, and shifts. For a load, the CPU calculates an address and asks the memory system for the value stored there. For a store, it sends a value out to memory. For a branch, it decides whether the program counter should continue in sequence or jump. Results are written back to a register or to memory, and the loop begins again.
+
+<StepList steps={[{title: 'Fetch', body: 'The program counter points to the next instruction in memory. The CPU reads those bits, usually through a fast instruction cache, and moves the program counter onward.'}, {title: 'Decode', body: 'Control logic interprets the bit pattern, identifies the operation and its operands, and in modern designs translates the instruction into one or more internal micro-operations.'}, {title: 'Execute', body: 'The ALU calculates, or the memory system loads or stores a value, or a branch is resolved. Operands come from registers or from memory through the cache hierarchy.'}, {title: 'Write back', body: 'The result is stored in its destination register, status flags record facts such as whether the result was zero, and the cycle repeats with the next instruction.'}]} />
+
+## Registers: the CPU's desk, memory is the warehouse
+
+If main memory is a warehouse across town, registers are the papers on your desk. They are a small number of storage locations inside the CPU itself, each holding one value, typically 64 bits on a modern machine. An instruction can use register values immediately, with no waiting. Reading from main memory, by contrast, can take hundreds of clock cycles, an eternity in processor time.
+
+This gap shapes how programs are written and compiled. A compiler tries to keep the values a program uses most often in registers, spilling them to memory only when it runs out of room. The number of registers therefore matters. Architectures with more registers give compilers more desk space and reduce trips to memory. The program counter, the stack pointer, and status flags are also registers of a sort, though they play specialised roles in controlling execution rather than holding ordinary data.
+
+<Callout title="Why memory speed dominates so often" tone="green">
+A CPU can perform an addition in a single cycle, yet wait hundreds of cycles for a value from main memory. When people say a program is memory-bound, they mean the processor spends most of its time waiting for data, not calculating. Faster arithmetic would barely help; better data placement would.
+</Callout>
+
+## The ALU and the clock: arithmetic on a metronome
+
+The arithmetic logic unit is where calculation happens. Despite the grand name, its operations are humble: addition, subtraction, comparison, bitwise logic, and shifting bits left or right. Multiplication and division are handled by dedicated circuits because they take longer and involve more steps. Floating-point units handle the fractional numbers used in science, graphics, and finance, following standards such as IEEE 754 so that results are predictable across machines.
+
+What coordinates all of this is the clock. A clock signal oscillates at a steady rate, measured in hertz. A 3 gigahertz processor ticks three billion times per second, and on each tick the state of the machine advances: values move from one stage to the next, registers capture new results, and work in progress steps forward. The clock period is the basic unit of processor time. At 3 gigahertz, one cycle lasts about a third of a nanosecond. In that time, light travels roughly ten centimetres, which gives a sense of how tight the physical constraints have become. Signals simply cannot cross a large chip instantly.
+
+<PullQuote cite="A saying among computer architects">
+A faster clock makes one worker hurry. A better architecture stops the worker from waiting.
+</PullQuote>
+
+## Instruction sets: x86, ARM, and RISC-V
+
+Three instruction set families dominate the modern world, and their histories explain much of the industry. The x86 family, created by Intel and extended by AMD, grew out of processors from the late 1970s. It carries decades of backward compatibility, which is both its strength and its burden. Instructions vary in length, some are remarkably complex, and decoders must work hard to interpret them. In return, an enormous library of software runs on it, from hospital systems in Canada to trading platforms in Singapore.
+
+ARM took a different path. Designed in Britain in the 1980s with simplicity and low power in mind, ARM processors came to dominate mobile phones, tablets, and increasingly laptops and servers. The instruction set is cleaner and more regular, which makes efficient hardware easier to build. When a phone lasts a day on a small battery while running maps, messages, and a camera, part of the credit belongs to an architecture that was frugal from the start.
+
+RISC-V is the newcomer, developed at the University of California, Berkeley, and released as an open standard that anyone may implement without licence fees. That openness has attracted universities, startups, and large companies alike. RISC-V processors now appear in microcontrollers, storage devices, and research systems, and the ecosystem is growing quickly. Whether it displaces the incumbents in mainstream computing remains an open question, but it has already changed the conversation about who gets to design a processor.
+
+<CompareTable head={['Family', 'Origin', 'Known for', 'Common homes']} rows={[['x86-64', 'Intel, late 1970s onward', 'Backward compatibility, high performance', 'Desktops, laptops, servers'], ['ARM', 'Acorn and ARM Ltd, 1980s onward', 'Low power, clean design', 'Phones, tablets, laptops, some servers'], ['RISC-V', 'UC Berkeley, 2010s, open standard', 'No licence fees, modular extensions', 'Microcontrollers, research, growing embedded use']]} />
+
+## Pipelining: the assembly line inside the chip
+
+Imagine a laundry with one machine that washes, dries, and folds, handling one load at a time. Most of the machine sits idle most of the time. An assembly line does better: while one load dries, the next is already washing. Pipelining applies the same idea to instructions. Fetching, decoding, executing, and writing back are split into stages, and several instructions move through those stages at once, each at a different point in its journey.
+
+A classic teaching pipeline has five stages. Real processors have many more, sometimes well over a dozen, because splitting work into smaller pieces lets the clock tick faster. In the ideal case, a pipelined CPU completes one instruction per cycle even though each instruction takes several cycles from start to finish. Throughput rises even though latency for any single instruction does not fall.
+
+The catch is that instructions depend on each other. If one instruction adds two numbers and the next needs that sum, the second cannot finish before the first produces its result. These dependencies create hazards, moments where the pipeline must stall, insert bubbles, or forward a result directly from one stage to another to avoid waiting. Branch instructions are worse still: until the CPU knows whether a branch is taken, it does not know which instructions to fetch next. A pipeline full of the wrong instructions is work that must be discarded.
+
+## Branch prediction: educated guessing at full speed
+
+Programs branch constantly. Every if statement, every loop, every comparison that decides what happens next is a branch. Loops are usually predictable: a loop that runs a thousand times branches back 999 times and exits once. But data-dependent branches, such as whether a search found its target, are harder. If the CPU stopped and waited at every branch, the pipeline would empty constantly and performance would collapse.
+
+Instead, the CPU guesses. A branch predictor records the recent behaviour of branches and predicts whether each will be taken, and where it will go. Modern predictors are sophisticated, using long histories of past branches to spot patterns that a simple counter would miss. When the guess is right, which is the overwhelming majority of the time in typical code, execution flows without interruption. When it is wrong, the wrongly fetched instructions are flushed and the pipeline refills from the correct path, costing perhaps a dozen or more cycles.
+
+Prediction has a shadow side that became famous in 2018 with the Spectre and Meltdown vulnerabilities. Speculative execution, doing work before knowing it is needed, can leave traces in caches that attackers measure to infer secrets. The industry responded with hardware and software mitigations, and security is now a first-class concern in processor design rather than an afterthought. The lesson was sharp: performance tricks that are invisible in the logical model can still be visible in timing, and timing carries information.
+
+## Superscalar and out-of-order execution
+
+Pipelining completes at most one instruction per cycle in its simplest form. Superscalar processors go further, with multiple execution units working side by side: several ALUs, load and store units, and floating-point units, so that four, six, or more instructions can complete in a single cycle. A modern high-end core is less a single assembly line than a factory floor with many lines, a scheduler deciding which jobs go where.
+
+Out-of-order execution adds flexibility about sequence. Instructions are fetched and decoded in program order, but they may execute as soon as their operands are ready, even if an earlier instruction is still waiting for memory. A slow load no longer blocks unrelated arithmetic behind it. Results are then retired, made permanent, in the original program order, so the outside world sees a tidy sequence. Register renaming helps by removing false dependencies, cases where instructions reuse a register name without truly depending on each other's values.
+
+<Callout title="Why your program rarely runs at peak speed" tone="orange">
+Peak figures assume every execution unit busy every cycle. Real programs branch unpredictably, wait on memory, and depend on earlier results. Sustained performance is usually well below the theoretical maximum, which is why benchmarks on realistic workloads matter more than headline numbers.
+</Callout>
+
+## Cache: a brief but essential detour
+
+Because main memory is slow relative to the CPU, processors keep copies of recently used data in caches: small, fast memories close to the cores. A typical design has a first-level cache per core, a second level either per core or shared, and a larger third level shared across cores. When the CPU needs a value, it checks the caches first. A hit delivers the data in a few cycles. A miss sends the request outward, and the returning data is stored in cache in case it is needed again.
+
+## Many cores, and the limits of parallelism
+
+When clock speeds stalled, manufacturers added cores: multiple complete processors on one chip, each able to run its own stream of instructions. A phone might have eight cores of differing power, reserving the hungry ones for bursts of work. A server might have dozens or more. Cores share caches and memory, and they communicate through the memory system, with hardware protocols keeping their cached copies of data consistent.
+
+Parallelism is not free performance. A program must be divided into pieces that can genuinely run at once, and the pieces must not spend all their time waiting for each other or contending for the same data. Amdahl's law, formulated by Gene Amdahl in 1967, captures the limit: if a tenth of a program must run serially, no number of cores can make it more than ten times faster. This is why some tasks, such as rendering a film frame or training a model, scale beautifully across cores, while others, such as a chain of dependent decisions, barely speed up at all.
+
+## CPU versus GPU: a few strong workers or thousands of simple ones
+
+Graphics processing units began life drawing pixels, a job that is naturally parallel: millions of pixels need similar calculations at once. A GPU therefore contains thousands of relatively simple processing elements, organised to apply the same operation across large amounts of data. A CPU, by contrast, has a few powerful cores with large caches and elaborate prediction, optimised for sequential code full of branches and dependencies.
+
+## From the 4004 to billions of transistors
+
+The Intel 4004 of 1971, designed for a Japanese calculator company, Busicom, contained about 2,300 transistors and ran at roughly 740 kilohertz. It was a marvel of integration, putting a processor on a single chip. The decades that followed delivered the most famous trend in technology: Moore's law, Gordon Moore's 1965 observation that the number of transistors on a chip roughly doubles every two years. For half a century, each generation brought smaller transistors, more of them, and, for much of that time, faster and more efficient switching.
+
+A modern processor contains billions of transistors, each a switch with features measured in nanometres. They are manufactured by photolithography, printing patterns onto silicon wafers with light of extremely short wavelength, layer upon layer, in factories that cost tens of billions of dollars. Yields, defect rates, and the sheer precision required make these among the most complex manufacturing operations on earth. A single dust particle can ruin a region of a wafer, so cleanrooms filter air to standards far beyond any hospital.
+
+<KeyIdea title="Moore's law, carefully stated">
+Moore's law was never a law of nature. It was an observation about manufacturing progress that the industry then treated as a target. Transistor counts still rise, but each step costs more, arrives more slowly, and no longer guarantees the free speed and efficiency gains of earlier decades.
+</KeyIdea>
+
+## Power and heat: the real ceiling
+
+Every switch of a transistor consumes energy, and that energy becomes heat. A desktop processor may dissipate over a hundred watts from an area the size of a thumbnail, a power density rivalling a cooking hotplate. Cooling systems, heat spreaders, fans, and liquid loops exist to move that heat away before the chip slows itself down to survive, a behaviour called thermal throttling.
+
+Power also explains modern design choices that look strange at first glance. Phones mix powerful cores with efficient ones, shifting work to whichever fits the moment. Laptops boost briefly for a burst of activity, then settle to a sustainable rate. Data centres, where thousands of servers run continuously, treat electricity and cooling as first-order costs, and operators in places from Ireland to Singapore choose locations partly for climate and power price. Performance per watt, once a niche concern for battery devices, is now the metric that governs the whole industry.
+
+## Putting it together
+
+Return to the student in Jakarta and her spreadsheet. She changes one number, and the sheet recalculates. Behind that instant response, a compiler long ago translated the spreadsheet program into machine code. The CPU fetches those instructions through its cache, predicts the branches in its loops, executes several instructions per cycle out of order across multiple units, keeps hot values in registers, pulls data from cache rather than distant memory, and spreads independent work across cores. Billions of transistors switch, heat flows into a cooling system, and the whole performance finishes before she has lifted her finger from the key.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Stopwatch](https://meridianparagon.com/stopwatch) — time a task and feel how long a second is next to billions of CPU cycles.
+- [Countdown Timer](https://meridianparagon.com/countdown-timer) — set an interval and compare human timekeeping with a processor clock.
+- [Power Converter](https://meridianparagon.com/power-converter) — convert watts and related units to make sense of processor power ratings.
+- [Energy Converter](https://meridianparagon.com/energy-converter) — translate energy figures between joules, watt-hours, and other units.
+- [Percentage Calculator](https://meridianparagon.com/percentage-calculator) — work out percentage gains when comparing clock speeds or core counts.
+</ToolBox>
+
+## Sources and further reading
+
+- John L. Hennessy and David A. Patterson, Computer Architecture: A Quantitative Approach, Morgan Kaufmann.
+- David A. Patterson and John L. Hennessy, Computer Organization and Design, Morgan Kaufmann.
+- Randal E. Bryant and David R. O'Hallaron, Computer Systems: A Programmer's Perspective, Pearson.
+- Intel, ARM, and RISC-V International, architecture manuals and instruction set specifications.
+- IEEE Standard 754 for Floating-Point Arithmetic.
+- Gordon E. Moore, Cramming More Components onto Integrated Circuits, Electronics magazine, 1965.

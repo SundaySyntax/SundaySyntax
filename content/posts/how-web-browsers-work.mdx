@@ -1,0 +1,131 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Web Browsers Work: Rendering, JavaScript Engines and the Page Lifecycle
+
+You type an address, tap a link, or scan a code on a poster in a station in Seoul. A moment later there is text you can read, photographs in the right places, a button that responds, and perhaps a map that moves under your finger. The browser has done an extraordinary amount of work in that moment. It found a server, negotiated an encrypted connection, downloaded documents and programs, worked out what every element should look like, arranged them on a screen of a particular size, painted pixels, and started running code written by people it has no reason to trust.
+
+Browsers are among the most complex programs most of us use. They are also the platform on which much of modern software runs, from banking and school lessons to design tools and games. Understanding how a browser turns a URL into a living page explains why some sites feel instant and others stutter, why a page can appear before it is fully loaded, and why security boundaries inside the browser matter so much. This article follows that journey from address to pixels, then looks at JavaScript engines, the event loop, performance, storage, and the standards that let one page work in many browsers.
+
+<StatRow stats={[{value: '1993', label: 'the year the Mosaic browser was released'}, {value: '60 fps', label: 'a common display refresh target, about 16.7 ms per frame'}, {value: '3 engines', label: 'V8, SpiderMonkey, and JavaScriptCore lead modern browsers'}, {value: '1 thread', label: 'the main thread where most page JavaScript runs'}]} />
+
+## From URL to first byte
+
+A URL names a resource and tells the browser how to fetch it. In `https://example.org/news/story`, the scheme is HTTPS, the host is `example.org`, and the path is `/news/story`. Before any page data can move, the browser needs an IP address for that host. It checks its own cache and the operating system cache, then asks the Domain Name System, DNS, which returns addresses for the name, often choosing a nearby server for a global service.
+
+Next comes a connection. For classic HTTPS, the browser opens a TCP connection to port 443, then performs a TLS handshake. TLS encrypts the traffic, detects tampering, and authenticates the server with a certificate that binds a public key to the domain name. Only after that does the browser send an HTTP request naming the path and headers such as preferred language and accepted formats. Newer connections may use HTTP/2, which multiplexes many requests over one connection, or HTTP/3 over QUIC, which runs on UDP and reduces delays when packets are lost. The logical steps remain familiar even as the transport improves.
+
+<StepList steps={[{title: 'Resolve the name', body: 'Check caches, then use DNS to turn the host name into one or more IP addresses.'}, {title: 'Connect securely', body: 'Open TCP, or QUIC for HTTP/3, and complete the TLS handshake to authenticate and encrypt.'}, {title: 'Request the document', body: 'Send an HTTP request for the path, with headers and any cookies for that site.'}, {title: 'Discover subresources', body: 'As HTML arrives, find style sheets, scripts, fonts, and images, and fetch them in parallel.'}, {title: 'Build and render', body: 'Construct the DOM and CSSOM, lay out the page, paint it, and composite the result on screen.'}, {title: 'Run and respond', body: 'Execute JavaScript, handle input and network events, and update the page through its lifecycle.'}]} />
+
+## Parsing HTML and building the DOM
+
+HTML arrives as bytes, which the browser decodes into characters using the declared encoding, normally UTF-8. A tokenizer turns characters into tokens such as start tags, end tags, attributes, and text. A tree builder then constructs the Document Object Model, the DOM: a tree of nodes representing elements, text, and comments. The DOM is the live structure that JavaScript reads and changes. When a script adds a paragraph or changes a heading, it is modifying this tree.
+
+Parsing is incremental. The browser does not wait for the whole document before showing anything. It can render the top of an article while the rest is still downloading, which is why text often appears before images settle into place. A preload scanner looks ahead in the incoming HTML for resources such as style sheets and images, so downloads can start early. Scripts complicate this flow. A classic script without special attributes blocks parsing while it is fetched and run, because it might change the document being built. Attributes such as `defer` and `async` let authors tell the browser that a script can wait or run independently, improving first display.
+
+<KeyIdea title="The DOM is the live page">
+The HTML file is the starting instruction. The DOM is the browser's living tree built from it, changed by scripts and user actions, and used as the basis for styling, layout, and events.
+</KeyIdea>
+
+## CSS, the CSSOM, and the render tree
+
+Style sheets arrive as CSS text and are parsed into the CSS Object Model, the CSSOM. Rules say which elements they select and which properties they set: colour, font size, margins, display type, and hundreds more. For each element, the browser works out the winning value for every property through the cascade, considering origin, specificity, order, inheritance, and importance. A heading may inherit its font from the body, take its size from a class rule, and take its colour from a more specific rule for articles.
+
+Rendering cannot begin in earnest until the CSS needed for the page is known, because painting unstyled content and then repainting it would flash and jump. Style sheets are therefore render-blocking in the usual case. Authors who inline critical CSS for the first screen, or load non-critical styles later, are working around that constraint to show meaningful content sooner.
+
+The browser then combines DOM and CSSOM into a render tree, sometimes described through layout objects. Elements that are not displayed, such as those with `display: none` or the contents of the document head, do not produce boxes. Visible elements produce boxes with style information attached. Text becomes boxes too, broken into lines according to available width, language rules, and fonts. The render tree is not identical to the DOM. One element can generate several boxes, for example when text wraps or when generated content is added, and some DOM nodes generate none.
+
+## Layout, paint, and compositing
+
+Layout, also called reflow, calculates the size and position of every box. This is where the page meets the actual viewport. A layout that looks generous on a desktop monitor in Berlin must adapt to a narrow phone on a bus in Lagos. Modern CSS gives authors flexible tools for this: flexbox for one-dimensional arrangement, grid for two dimensions, media queries for responding to width and other conditions, and relative units that scale with font size or viewport.
+
+Layout can be expensive because changing one element may affect its neighbours, its parent, and everything after it. Making a sidebar wider can rewrap paragraphs, move images, and push the footer down. Browsers optimise heavily, caching measurements and limiting work to affected subtrees where possible, but a script that repeatedly changes styles and then reads measurements can force layout again and again. That pattern, sometimes called layout thrashing, is a classic cause of jank.
+
+Painting turns boxes into drawing commands: backgrounds, borders, text, shadows, and images, in the correct stacking order. The results are rasterised into pixels, often on the graphics processor. Compositing then assembles separately painted layers into the final screen image. Elements that move or fade can be placed on their own layers so the browser can shift or blend them without repainting everything beneath. Scrolling, animation, and video all benefit from this separation.
+
+<CompareTable head={['Stage', 'Input', 'Output', 'Typical cost driver']} rows={[['Parsing', 'HTML and CSS bytes', 'DOM and CSSOM trees', 'Large documents and blocking scripts'], ['Style', 'DOM plus CSS rules', 'Computed style for each element', 'Complex selectors and many elements'], ['Layout', 'Styled boxes and viewport', 'Sizes and positions', 'Changes that affect many boxes'], ['Paint', 'Laid-out boxes', 'Drawing commands and pixels', 'Shadows, gradients, large areas'], ['Composite', 'Painted layers', 'Final screen image', 'Too many large layers']]} />
+
+## JavaScript engines: V8, SpiderMonkey, and JavaScriptCore
+
+JavaScript began as a small scripting language for adding interaction to pages. It now runs complex applications, so browsers execute it with sophisticated engines. Chrome and other Chromium-based browsers use V8, developed by Google. Firefox uses SpiderMonkey, the engine line that began with the language's creation at Netscape. Safari uses JavaScriptCore, developed by Apple as part of WebKit. Node.js also uses V8, which is why the same language can run on servers and in browsers.
+
+An engine first parses source code into an abstract syntax tree, then compiles it. Modern engines use just-in-time compilation, or JIT. Code may start in an interpreter or a quick baseline compiler so the page becomes responsive fast. Functions that run often are identified as hot and recompiled by an optimising compiler that uses observed types and behaviour to generate fast machine code. If later execution breaks those assumptions, for example a variable that held numbers suddenly holds text, the engine can deoptimise and fall back to a safer version.
+
+<Callout title="Why the same page can differ by browser" tone="green">
+Engines implement the same language standard, ECMAScript, but differ in optimisation strategies, garbage collection, and the timing of new features. Correct code should behave the same everywhere, even when speed and memory use do not.
+</Callout>
+
+## The event loop and the main thread
+
+Most page JavaScript runs on the main thread, which also handles much of layout, paint preparation, and input. JavaScript itself is single-threaded in the sense that one piece of your code runs at a time. The browser coordinates work through an event loop. Tasks such as a click, a timer firing, or a network response are queued. The loop takes a task, runs it to completion, then performs rendering work if needed, and repeats.
+
+Between tasks, smaller jobs called microtasks run, notably promise continuations. If a promise resolves, its `then` callbacks are microtasks and run before the next task. This ordering explains timing puzzles that surprise newcomers: a promise callback scheduled inside a click handler runs before a timer set for zero milliseconds, because timers are tasks and microtasks drain first.
+
+The rule that tasks run to completion is both a blessing and a hazard. Code does not get interrupted halfway through updating a data structure, so many race conditions disappear. But a long-running task blocks everything. If a script spends three seconds sorting data on the main thread, clicks queue up, animations freeze, and the page looks dead. Browsers may warn that the page is unresponsive. Solutions include breaking work into chunks, using web workers for heavy computation on background threads, and letting the browser render between pieces of work. Workers cannot touch the DOM directly; they communicate by messages, which keeps the main thread's model intact.
+
+<PullQuote>
+On the main thread, your JavaScript, the user's clicks, and the next frame are all waiting for the same pair of hands.
+</PullQuote>
+
+## The page lifecycle
+
+A page has a lifecycle from navigation to disposal. The browser fetches the document, parses it, and fires events as milestones pass. `DOMContentLoaded` signals that the initial HTML has been parsed and deferred scripts have run, although images and other subresources may still be loading. The `load` event waits for dependent resources such as images and style sheets. Scripts that only need the DOM should usually not wait for `load`, or they will delay interactivity for the sake of a decorative photograph.
+
+After loading, the page may be visible, hidden when the user switches tabs, frozen by the browser to save memory, or discarded and later restored. Mobile browsers are especially active managers because memory and battery are limited. Events such as `visibilitychange` and `pagehide` let applications save state, pause video, or send final analytics. The back-forward cache can restore a page instantly when the user navigates back, preserving scroll position and form entries, provided the page has not done things that prevent caching.
+
+## Performance: where the time goes
+
+People judge performance by feel: how soon content appears, how soon it responds, and whether it stays still while loading. Those impressions correspond to measurable events. Largest Contentful Paint estimates when the main content became visible. Interaction to Next Paint reflects responsiveness to taps and clicks. Cumulative Layout Shift measures unexpected movement. Together they push developers beyond raw download speed toward the experience a person actually has.
+
+The rendering pipeline explains many fixes. Reduce render-blocking resources so first paint comes sooner. Reserve space for images and advertisements so layout does not shift. Prefer animating transforms and opacity, which compositing can handle cheaply, over animating width and height, which force layout and paint. Keep JavaScript tasks short so input is not delayed. Compress images, choose modern formats, and send sizes suited to the device rather than a huge photograph scaled down by CSS.
+
+Network conditions vary widely. A page tuned on fast office Wi-Fi may be painful on a congested mobile network or an inexpensive phone with a modest processor. Testing on real devices, throttling the network, and budgeting the weight of scripts and fonts are practical habits. Performance is also an inclusion issue. The student joining a lesson on a shared phone and the trader checking prices on a weak signal deserve pages that respect their time and data costs.
+
+<KeyIdea title="Performance is a pipeline problem">
+Slow pages are rarely slow for one reason. Network delay, blocking resources, layout work, paint cost, and long JavaScript tasks add up. Measure each stage, then fix the stage that dominates.
+</KeyIdea>
+
+## Sandboxing and security
+
+A browser runs code from strangers all day. A page from a bank, a game from a hobbyist, and an advertisement from a network the publisher barely knows may be open at once. The browser must keep them apart. The same-origin policy is the foundation: scripts from one origin, defined by scheme, host, and port, generally cannot read data from another origin. A page can embed an image from elsewhere, but it cannot freely inspect another site's document or responses. Cross-Origin Resource Sharing, CORS, lets servers grant specific exceptions.
+
+Modern browsers also isolate sites into separate processes where possible. Site isolation means a malicious page has a harder time reaching memory belonging to another site, even if it exploits a bug in rendering code. Renderer processes run in a sandbox with limited access to the operating system, so compromising a page should not immediately give control of the machine. Updates arrive frequently because browsers are high-value targets and new flaws are found regularly.
+
+## Cookies and storage
+
+Pages need memory. Cookies are small pieces of data a server asks the browser to store and send back with later requests to that site. They keep people signed in, remember preferences, and support shopping carts. They also became a tracking tool, which is why browsers now restrict third-party cookies, partition storage, and give users controls. Attributes such as `Secure`, `HttpOnly`, and `SameSite` limit when a cookie is sent and whether scripts can read it.
+
+For larger client-side data, browsers offer local storage for simple key-value pairs, session storage tied to a tab, IndexedDB for structured data and offline applications, and the Cache API used by service workers. Service workers are scripts that can intercept network requests for their site, enabling offline reading and faster repeat visits. Each mechanism has different lifetime, capacity, and privacy implications. Choosing among them is partly an engineering decision and partly a promise to the user about what will be remembered, for how long, and for whose benefit.
+
+<Callout title="Storage is not a safe" tone="orange">
+Data kept in the browser can be read by scripts running on that origin and may persist on a shared device. Sensitive information needs careful handling, short lifetimes where possible, and protection on the server as well.
+</Callout>
+
+## A short history: Mosaic to the modern browser
+
+The web began at CERN with Tim Berners-Lee, who built the first browser and server and gave the technology to the world. Mosaic, released in 1993 by a team at the National Center for Supercomputing Applications, brought images inline with text and made the web approachable to non-specialists. Netscape Navigator followed and drove rapid growth, adding features including JavaScript, created by Brendan Eich in 1995. Microsoft's Internet Explorer, bundled with Windows, came to dominate, and the resulting browser wars left developers writing separate code for incompatible implementations.
+
+The response was a push for standards and new engines. Mozilla's Firefox, descended from Netscape code, championed the open web. Apple's Safari brought WebKit, itself descended from the KHTML engine. Google's Chrome, released in 2008 with V8 and a multi-process architecture, pushed speed and stability and later became the base for Chromium, which now underlies several browsers. That concentration raises healthy questions about diversity: when one engine dominates, its choices can become de facto standards. Firefox's Gecko engine and Safari's WebKit remain important counterweights.
+
+## Web standards: how one page works everywhere
+
+No single company owns HTML, CSS, or JavaScript. HTML and DOM standards are maintained through the WHATWG living standards process. CSS and many web APIs are developed at the World Wide Web Consortium, the W3C. JavaScript is standardised as ECMAScript by Ecma International, through its TC39 committee. HTTP and related protocols come from the Internet Engineering Task Force. Browser makers, developers, accessibility experts, and other stakeholders argue through proposals, tests, and implementations.
+
+The next time a page appears, picture the pipeline: a name resolved, a connection secured, HTML becoming a DOM, CSS becoming computed styles, boxes laid out and painted, layers composited, and JavaScript waiting its turn in the event loop. The browser hides that machinery so well that we notice it only when something stutters. Understanding it turns mysterious slowness and strange bugs into questions with locations, and that is the first step toward building pages that feel effortless on any device.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [HTML Minifier](https://meridianparagon.com/html-minifier) — shrink HTML by removing unnecessary whitespace before publishing.
+- [CSS Minifier](https://meridianparagon.com/css-minifier) — compress style sheets so the browser downloads and parses them faster.
+- [JavaScript Minifier](https://meridianparagon.com/javascript-minifier) — reduce script size without changing what the code does.
+- [Favicon Generator](https://meridianparagon.com/favicon-generator) — create the small icon browsers show in tabs and bookmarks.
+- [Open Graph Preview](https://meridianparagon.com/open-graph-preview) — check how a page will look when its link is shared.
+</ToolBox>
+
+## Sources and further reading
+
+- Tali Garsiel and Paul Irish, How Browsers Work, originally published through HTML5 Rocks.
+- WHATWG, HTML Living Standard and DOM Standard.
+- World Wide Web Consortium, CSS specifications and Web Platform documentation.
+- Ecma International, ECMAScript Language Specification, ECMA-262.
+- Internet Engineering Task Force, RFC 9110 for HTTP semantics and RFC 8446 for TLS 1.3.
+- Mozilla Developer Network, guides to the rendering pipeline, event loop, and web performance.

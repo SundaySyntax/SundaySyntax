@@ -10,6 +10,12 @@ import HowMachineLearningWorks from './posts/how-machine-learning-works.mdx';
 import CybersecurityFundamentals from './posts/cybersecurity-fundamentals.mdx';
 import HowSearchEnginesWork from './posts/how-search-engines-work.mdx';
 import DistributedSystemsExplained from './posts/distributed-systems-explained.mdx';
+import HowCpusWork from './posts/how-cpus-work.mdx';
+import HowEncryptionWorks from './posts/how-encryption-works.mdx';
+import HowVersionControlWorks from './posts/how-version-control-works.mdx';
+import HowWebBrowsersWork from './posts/how-web-browsers-work.mdx';
+import HowNeuralNetworksLearn from './posts/how-neural-networks-learn.mdx';
+import RecursionAndDynamicProgramming from './posts/recursion-and-dynamic-programming.mdx';
 
 export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
 
@@ -31,6 +37,54 @@ export type Post = {
 };
 
 export const posts: Post[] = [
+  {
+    slug: 'recursion-and-dynamic-programming',
+    tags: ['recursion', 'dynamic programming', 'algorithms', 'memoisation'],
+    title: 'Recursion and Dynamic Programming: Thinking in Smaller Problems',
+    description: 'Base cases, call stacks, memoisation and tabulation — how breaking a problem into smaller copies of itself tames impossible computations.',
+    category: 'Algorithms', date: '2027-01-02', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/recursion-and-dynamic-programming.jpg', popular: 91, Content: RecursionAndDynamicProgramming,
+  },
+  {
+    slug: 'how-neural-networks-learn',
+    tags: ['neural networks', 'backpropagation', 'gradient descent', 'deep learning'],
+    title: 'How Neural Networks Learn: Weights, Gradients and Backpropagation',
+    description: 'Weights, loss functions, gradient descent and the chain rule — the mathematics by which networks adjust billions of numbers to get better.',
+    category: 'Data & AI', date: '2027-01-01', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-neural-networks-learn.jpg', popular: 97, Content: HowNeuralNetworksLearn,
+  },
+  {
+    slug: 'how-web-browsers-work',
+    tags: ['browsers', 'rendering', 'javascript engines', 'dom'],
+    title: 'How Web Browsers Work: Rendering, JavaScript Engines and the Page Lifecycle',
+    description: 'DOM, CSSOM, layout, paint and JIT compilation — everything your browser does between typing an address and showing a living page.',
+    category: 'Internet', date: '2026-12-31', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-web-browsers-work.jpg', popular: 93, Content: HowWebBrowsersWork,
+  },
+  {
+    slug: 'how-version-control-works',
+    tags: ['git', 'version control', 'branches', 'collaboration'],
+    title: 'How Version Control Works: Git, Branches and the History of Code',
+    description: 'Snapshots, hashes, branches and merges — how Git lets thousands of programmers change the same code without destroying each other\'s work.',
+    category: 'Foundations', date: '2026-12-30', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-version-control-works.jpg', popular: 90, Content: HowVersionControlWorks,
+  },
+  {
+    slug: 'how-encryption-works',
+    tags: ['encryption', 'cryptography', 'public key', 'tls'],
+    title: 'How Encryption Works: Keys, Ciphers and Trust Without Secrets',
+    description: 'Symmetric and public-key cryptography, Diffie-Hellman, signatures and TLS — how strangers keep secrets on an open network.',
+    category: 'Security', date: '2026-12-29', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-encryption-works.jpg', popular: 96, Content: HowEncryptionWorks,
+  },
+  {
+    slug: 'how-cpus-work',
+    tags: ['cpu', 'pipelining', 'instruction set', 'processors'],
+    title: 'How CPUs Work: Instructions, Pipelines and the Billion-Transistor Dance',
+    description: 'Fetch, decode, execute — plus pipelining, branch prediction and out-of-order execution inside the chip that runs everything.',
+    category: 'Systems', date: '2026-12-28', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-cpus-work.jpg', popular: 95, Content: HowCpusWork,
+  },
   {
     slug: 'how-computers-store-data',
     tags: ['binary', 'encoding', 'unicode', 'compression'],

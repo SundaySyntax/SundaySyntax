@@ -1,0 +1,153 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Version Control Works: Git, Branches and the History of Code
+
+Every programmer knows the folder with `final.py`, `final_v2.py`, and `final_REALLY.py`. Someone in another city has a slightly different copy. Nobody is sure which version ran last Tuesday, who changed the payment calculation, or whether a fix for customers in Brazil broke reporting in Germany. The code may be good. The record of how it got that way is a mess.
+
+Version control replaces that mess with a reliable memory. It records who changed what, when, and usually why. It lets people work on the same project at once, try ideas on the side, and return to an earlier state when something breaks. Git is now the dominant system, used by a solo developer in Dhaka, a research group in Nairobi, and organizations maintaining operating systems and browsers. Its commands can look cryptic, but underneath are a few clear ideas: content-addressed snapshots, branches as movable labels, and history as a graph rather than a straight line.
+
+<StatRow stats={[{value: '2005', label: 'the year Git was first released'}, {value: '160 bits', label: 'length of a SHA-1 hash in classic Git repositories'}, {value: '3 core types', label: 'blob, tree, and commit objects'}, {value: '1 label', label: 'a branch is mainly a pointer to a commit'}]} />
+
+## Why version control matters
+
+Software is rarely written once. Requirements change, libraries are updated, and security flaws are found. A feature that looked simple in a meeting may touch billing, search, notifications, and the mobile app. Without a history, every question about the past becomes archaeology. With version control, the past is searchable.
+
+Backup is only the first job. Copying a folder protects against a lost laptop, but it does not explain the difference between two copies. A commit records a meaningful state, usually with a message explaining the reason: a tax rule changed, a query was too slow, a button confused people using screen readers. Months later, that reason can matter more than the lines. Version control also supports collaboration across offices and time zones, and experimentation through branches. A team can test a new checkout page or a risky migration without disturbing the version customers depend on. If the idea fails, the main line remains intact. People try better ideas when failure is cheap to abandon.
+
+<KeyIdea title="The core idea">
+Version control is not mainly a place to store files. It is a trustworthy, shared history of how a project changed, so people can collaborate, experiment, and recover from mistakes without guessing.
+</KeyIdea>
+
+## Snapshots, not just diffs
+
+Most people first meet version control through a diff, the coloured view of lines added and removed. Diffs are essential for reading change, but Git does not primarily store a chain of diffs. Each commit points to a snapshot of the whole project tree. If a file did not change, Git reuses the existing object instead of storing a fresh copy. The snapshot is logical, not wasteful.
+
+Checking out an old commit therefore does not require replaying hundreds of patches. Git reconstructs that state directly. Comparing two commits means walking both trees and reporting which files differ; a diff is computed when you ask for it. Git also treats the project as a whole. A commit that changes a database schema, the code that reads it, and its tests can be one coherent step. That matters because software changes rarely respect file boundaries.
+
+<CompareTable head={['Question', 'Diff-centred view', 'Git snapshot view']} rows={[['What a commit records', 'Changes from the previous state', 'A complete tree, sharing unchanged objects'], ['Reading history', 'Follow patches in sequence', 'Jump to any commit and inspect its tree'], ['Unchanged files', 'May need special handling', 'Reused by reference, not copied'], ['Mental model', 'A list of edits', 'A graph of project states']]} />
+
+Large binary files are the weak point. Videos, design assets, and datasets that change often do not share or compress like text, so a repository can grow heavy. Git Large File Storage moves such files outside the main object store and keeps small pointers in the repository. Git was built for source code, where text is small and sharing unchanged content works well.
+
+## The Git object model: blobs, trees, and commits
+
+A blob stores the contents of a file, but not its name. Two files with identical contents can point to the same blob. A tree stores a directory listing: names, permissions, and references to blobs or other trees. A commit stores a reference to a top-level tree, references to parent commits, author information, timestamps, and a message. Rename a file without changing it, and only the tree entry changes. Edit one line, and only the changed blob, the trees above it, and the new commit are new.
+
+Parents turn snapshots into history. Most commits have one parent; the first has none; a merge commit has two or more. Following parents backward gives the ancestry of the current state. Because commits can have several parents, history is a directed acyclic graph that can split and rejoin. Annotated tags mark important points such as a release, giving a stable name to the exact code that shipped as version 2.4.0. Branches move as work advances; release tags are meant to stay put.
+
+<KeyIdea title="Blobs, trees, commits">
+A blob holds file contents, a tree holds names and structure, and a commit holds a snapshot plus its parents and message. Git history is a graph of commits, each pointing to a complete project tree.
+</KeyIdea>
+
+## Hashing: names derived from content
+
+Every Git object is identified by a hash of its contents. In classic repositories that is SHA-1, a 160-bit value shown as forty hexadecimal characters, often shortened to seven or eight. Git has been adding SHA-256 support after practical collision attacks against SHA-1 were demonstrated. Either way, the name is computed from the content.
+
+Content addressing gives integrity. Change one byte and the hash changes. A commit hash covers its tree, parents, and message, so altering old history creates a different commit, and every descendant must change too. A hash is therefore a precise reference in a bug report, unlike a vague phrase such as last week's version. Identical content produces the same hash, so Git stores it once, and a repository can be verified by checking that objects match their names.
+
+A hash is not encryption and does not hide contents from anyone who has the repository. Confidentiality comes from access control and encrypted transport. Secrets such as passwords and private keys should never be committed, because history remembers them even after a later commit deletes the file.
+
+<Callout title="A deleted secret is not gone" tone="orange">
+Removing a password from the latest file does not remove it from earlier commits. Anyone with the history can still find it. If a secret is committed, treat it as exposed: rotate it first, then clean the history if needed.
+</Callout>
+
+## The staging area
+
+Git has three places that confuse newcomers. The working tree is the files you edit. The history is the commits already made. Between them is the staging area, also called the index. Staging a file says this version should be in the next commit. Committing creates a tree from the staged state, not automatically from everything in your folder.
+
+That extra step is useful. Suppose you fixed a login bug, reformatted an unrelated file, and started an experiment. You can commit only the fix, with a clear message, and leave the rest. Git can even stage selected hunks within one file, so two changes become two logical commits. Before committing, you can inspect the staged diff and ask whether it would make sense to a colleague on its own. Small, coherent commits are easier to review, revert, and understand during an incident at three in the morning.
+
+## Branches are pointers
+
+In older systems, branching could be heavyweight: copying files on a server, needing permission, and feeling dangerous. In Git, a branch is mainly a movable pointer to a commit. Creating one is cheap and instant. Switching branches updates the working tree to match the commit the branch points to.
+
+HEAD points to your current branch, or directly to a commit in a detached state. When you commit, Git creates a commit whose parent is the current one, then moves the branch pointer forward. The branch did not contain the work like a folder. It labelled the tip of a line of work, and the label moved.
+
+Cheap branches encourage healthy patterns. Develop a feature on its own branch while main stays releasable. Fix a production bug from the released code without dragging in half-finished features. Try a different approach to an assignment and compare honestly. Deleting a branch does not immediately delete its commits if another branch or tag reaches them; unreachable objects are kept for a while in the reflog before garbage collection. That safety net has rescued many people who reset too far.
+
+<PullQuote>
+A branch in Git is not a copy of the project. It is a name that points at a commit, and it moves as new commits arrive.
+</PullQuote>
+
+## Merging: bringing lines of work together
+
+When branches diverge and both contain useful work, merging combines them. Git finds their common ancestor, compares each side with it, and tries to combine the changes. If one branch changed documentation and the other changed a calculation elsewhere, the merge is usually automatic. Different parts of the same file can often be combined too.
+
+If main has not moved since a feature branch began, Git can simply move the main pointer forward: a fast-forward merge, with no extra commit. Many teams still create a merge commit for features, because it records that work arrived as a unit and makes that unit easier to revert. Others prefer linear history. Both are defensible if chosen deliberately.
+
+A true merge commit has two parents, and its tree may contain adjustments present in neither parent. One branch may rename a function while another adds a call using the old name. Each passed its own tests; the merged result does not compile until the new call is updated. Merging is about meaning, not only text.
+
+## Rebasing: replaying work onto a new base
+
+Rebasing replays commits from one branch on top of another, creating new commits with the same changes but different parents and hashes. If you built a feature while main moved ahead, rebasing onto the latest main makes it look as if you started from current code. The history is linear and can be easier to read.
+
+The price is that original commits are replaced. If others based work on them, rebasing a shared branch causes confusion and duplicated changes. The common rule is to rebase unpublished work freely and be cautious with anything others may have pulled. Interactive rebasing can also tidy local history by reordering or combining commits before sharing. Merging records what actually happened; rebasing presents a cleaned sequence. Many teams rebase small feature branches, then merge them into main as a unit.
+
+<CompareTable head={['Choice', 'Merge', 'Rebase']} rows={[['History shape', 'Preserves divergence and convergence', 'Produces a linear sequence'], ['Commit hashes', 'Original commits unchanged', 'Replayed commits get new hashes'], ['Best for', 'Shared branches and integration', 'Tidying private work before sharing'], ['Main risk', 'A tangled graph', 'Confusing collaborators if shared work is rewritten']]} />
+
+## Merge conflicts
+
+A conflict occurs when Git cannot decide how to combine changes, usually because two people edited the same lines differently. One engineer in Amsterdam raises a timeout to thirty seconds; another in Sydney lowers it to five because of a slow partner service. Git does not know which is right. It marks the file, shows both versions, and asks a human to decide.
+
+Conflicts are not tool failures. They are the tool refusing to guess about meaning. Resolving well means understanding both changes, not just keeping your own side. Sometimes the answer is a third version combining both intents. Afterwards, test the result, because a file can be textually clean and logically wrong. Small, short-lived branches, frequent integration, and consistent automated formatting keep conflicts small enough to reason about.
+
+## Remotes: sharing history
+
+Git is distributed. Every clone contains the full history, so you can commit, branch, and inspect old versions without a network. That suits a commuter on a train and a field team with unreliable connectivity as much as a global open-source project.
+
+Sharing happens through remotes, named references to other copies. The conventional name for the main shared copy is origin. Fetching downloads new objects and updates your view of remote branches without changing your files. Pulling usually fetches, then integrates by merge or rebase. Pushing uploads commits and asks the remote to move its branch pointer; it refuses if your history does not build on its current state, protecting other people's work from silent overwrite.
+
+Hosting services such as GitHub, GitLab, and Bitbucket add access control, issues, automated checks, and review interfaces. Keep the layers straight: Git is the version control system, and a host is a place where a shared copy lives. A project can move hosts because the history is portable.
+
+## Pull requests and code review
+
+A pull request, or merge request on some platforms, proposes merging one branch into another. It shows the diff, commits, discussion, and automated test results. Reviewers ask questions, suggest changes, or approve. The author pushes more commits to the same branch until the team is satisfied.
+
+Review catches defects a second reader can see, spreads knowledge so more than one person understands a critical payment flow, and keeps architecture consistent. For new team members, it is also an education in how the project thinks. The social side matters: comments should address the code, explain the concern, and suggest a concrete alternative. Authors help by keeping changes small and describing the problem and testing. Proposals left sitting for weeks become stale, painful branches, which makes review harder still.
+
+<StepList steps={[{title: 'Branch from a known state', body: 'Start from an up-to-date main branch so the proposal has a clear base.'}, {title: 'Commit in logical steps', body: 'Stage deliberately and explain why each change was made.'}, {title: 'Push and open the proposal', body: 'Describe the problem, the approach, and how the change was tested.'}, {title: 'Respond to review and checks', body: 'Address comments, fix failing tests, and push follow-up commits.'}, {title: 'Merge and clean up', body: 'Merge once approved, delete the branch, and confirm main still passes.'}]} />
+
+## Rewriting history and its dangers
+
+Changing an old commit changes its hash and the hashes of everything built on it. Interactive rebase, amend, reset, and filter tools use that power to fix messages, remove secrets, or purge a huge accidental file. The danger is coordination. If colleagues already pulled the original commits, their copies no longer match yours. Their next pull may create duplicates or strange conflicts, and force-pushing can discard work that existed only on the remote.
+
+Sometimes rewriting is still right: removing a leaked secret, purging personal data, or fixing an unusable repository. Even then, rotate the secret, because copies may exist outside your control. Rewriting changes the record you share; it does not reach into every laptop that cloned the project.
+
+<Callout title="The golden rule of rewriting" tone="green">
+Rewrite your own unpublished commits freely. Treat commits others may have pulled as published. If published history must change, agree it with the team, do it once, and tell everyone how to recover their copies.
+</Callout>
+
+## Monorepos and many repositories
+
+In a polyrepo setup, each service or library has its own repository. Ownership and access are clear, and teams release on their own schedules. The cost appears when a change spans repositories, such as updating a shared interface and every caller. Coordinating versions becomes its own work.
+
+A monorepo places many projects in one repository. One commit can update an API, its callers, the front end, and shared libraries together, and searching the whole system is easy. The costs are scale and discipline: the repository can become huge, tooling must know what actually changed, and access control is less granular. Sparse checkout and partial clone help people work with a slice without downloading everything. Neither model is a moral position. Choose the one that makes your team's real changes safer and easier to review.
+
+## A short history: CVS, SVN, and Git
+
+Earlier systems such as RCS managed revisions of individual files. CVS became widely used in the 1990s and let developers share a project, but branching, renaming, and atomic commits were limited. A CVS commit was a set of file revisions, so a failure midway could leave mixed state. Subversion, or SVN, arrived in the early 2000s with atomic commits and better handling of directories and renames. Its centralised model, however, meant much work depended on reaching the server, and merging could be cumbersome enough that teams feared it.
+
+Git arrived in 2005, created by Linus Torvalds after the Linux kernel project lost access to the proprietary system it had used. The kernel needed something fast and distributed for a huge codebase with contributors worldwide. Torvalds designed Git around content-addressed objects and a commit graph, then handed maintainership to Junio Hamano. Mercurial appeared at about the same time and joined the same conversation. Hosting services later made sharing and review approachable for people who would never run their own server.
+
+That origin explains Git's character. Performance and integrity came first; friendliness came later. Better messages and web interfaces have softened the edges, but the core remains: snapshots named by hash, branches as pointers, and a graph every clone can verify.
+
+## Working well with history
+
+Good habits are simple but need consistency. Commit small, logical changes. Write messages for the person reading during an incident, who may be you in six months. Keep branches short-lived, integrate often, review promptly and kindly, and protect main with automated checks.
+
+Version control cannot decide whether a design is right, write your tests, or clarify a vague requirement. It can preserve decisions, make experimentation safe, and turn recovery into a routine operation. Next time you see a branch name, a hash, or a conflict marker, picture the structure: blobs for contents, trees for names, commits for snapshots and parents, and pointers moving as work advances. Once that graph makes sense, Git stops feeling like spells to memorise and becomes what it is: a careful memory for the history of code.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Gitignore Generator](https://meridianparagon.com/gitignore-generator) — create a .gitignore file so build output and secrets stay out of history.
+- [Code Diff Checker](https://meridianparagon.com/code-diff-checker) — compare two versions of code and see exactly which lines changed.
+- [Markdown Editor](https://meridianparagon.com/markdown-editor) — write and preview README files and documentation before committing them.
+- [Slug Generator](https://meridianparagon.com/slug-generator) — turn titles into clean branch names and URL slugs.
+- [JSON Diff](https://meridianparagon.com/json-diff) — compare JSON configuration files and spot changed values quickly.
+</ToolBox>
+
+## Sources and further reading
+
+- Scott Chacon and Ben Straub, Pro Git, Apress, also available from the Git project.
+- The Git project documentation, including the Git User's Manual and technical documentation of the object model.
+- Ben Collins-Sussman, Brian W. Fitzpatrick, and C. Michael Pilato, Version Control with Subversion, O'Reilly Media.
+- Karl Fogel, Producing Open Source Software, O'Reilly Media, for the social side of collaborative development.
