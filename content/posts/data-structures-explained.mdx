@@ -1,0 +1,102 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# Data Structures Explained: Choosing the Right Container for Your Data
+
+Ask an experienced programmer what makes a system fast, and the answer is rarely a clever line of code. More often it is a decision made early and quietly: how the data is organised. A hospital in Toronto that can find a patient record instantly, a railway in India that can sell the last seat without double-booking it, a maps service that can suggest routes across a continent — each rests on data structures, the containers and arrangements that determine what operations are cheap and what operations are painfully expensive.
+
+The companion article on algorithms explained how procedures grow as inputs grow. Data structures are the other half of that story. An algorithm and a data structure are really one decision viewed from two sides: the structure defines what can be done efficiently, and the algorithm exploits exactly those efficiencies. This article tours the structures every programmer should know — arrays, linked lists, stacks and queues, hash tables, trees, and graphs — and, more importantly, explains how to choose among them when a real problem arrives.
+
+<KeyIdea>A data structure is a bargain: it makes some operations fast by making others slower or by using extra memory. Choosing well means knowing which operations your problem performs most.</KeyIdea>
+
+## First principles: operations, not containers
+
+Beginners often memorise structures as a catalogue. Practitioners start from operations. For a given problem, ask: Do we mostly look items up by a key, such as a student number or a product code? Do we insert and delete frequently, or build once and read many times? Must items stay in sorted order? Do we need the smallest or largest item repeatedly? Are relationships between items the real data, as in a road network or a family tree? The answers narrow the choice dramatically before any code is written.
+
+Three resources are being traded. Time is the obvious one. Memory is the second: an index that speeds lookups consumes space, and on a phone or an embedded sensor that space may be scarce. The third is complexity of implementation and maintenance, which is a real cost in any team. The simplest structure that meets the performance needs is usually the right one, because every clever structure brings invariants — rules that must hold after every operation — and every invariant is a place for bugs to live.
+
+<StatRow stats={[{value:"O(1)",label:"array access by index, and average hash table lookup"},{value:"O(log n)",label:"search in a balanced tree or sorted array"},{value:"O(n)",label:"searching an unsorted list or array"},{value:"O(n log n)",label:"building order by sorting from scratch"}]} />
+
+## Arrays: the power of position
+
+An array stores items in contiguous memory, one after another, and that physical fact gives it its superpower: reaching the item at a known index takes constant time, because the address can be computed directly from the starting address and the index. Arrays are the foundation under much of computing, from image pixels and audio samples to the internal storage of many higher-level structures.
+
+The weaknesses follow from the same fact. Inserting an item in the middle means shifting everything after it. Searching for a value, as opposed to an index, means scanning unless the array is sorted, in which case binary search applies. And a fixed-size array must be replaced by a larger one when it fills. Dynamic arrays — called lists or vectors in many languages — handle growth by allocating extra capacity and copying occasionally; because capacity typically doubles each time, the average cost per append remains constant, an analysis called amortised analysis that appears throughout computer science. The occasional expensive copy is paid for by the many cheap appends between copies.
+
+Arrays also enjoy a hardware advantage that asymptotic notation hides: cache locality. Modern processors fetch memory in blocks, so items stored side by side tend to arrive together, and scanning an array is far faster than following scattered pointers to the same number of items. In performance-sensitive code, from game engines in Montreal to trading systems in Singapore, this physical reality often decides designs that theory alone would call equivalent.
+
+## Linked lists: the power of connection
+
+A linked list stores each item in a node together with a reference to the next node, forming a chain. Inserting or deleting at a known position is cheap, because only a few references change; nothing needs to shift. The list can grow one node at a time without copying. These properties made linked lists a staple of early systems programming, and they remain the right tool in specific settings, such as maintaining a sequence where insertions at known positions dominate and random access is rare.
+
+The costs are equally structural. Reaching the thousandth item means walking through the previous 999; there is no arithmetic shortcut to an address. Each node carries the overhead of its references. And because nodes may be scattered in memory, traversing a list defeats the processor cache, making it slower in practice than its operation counts suggest. A doubly linked list adds a reference to the previous node, enabling backward traversal and easier deletion, at the price of more memory and more invariants to maintain. The honest modern summary is that arrays and dynamic arrays win most everyday contests, while linked lists win particular ones — a useful reminder that data structure choice is empirical as well as theoretical.
+
+<CompareTable head={["Operation","Array","Linked list","Hash table","Balanced tree"]} rows={[["Access by index","O(1)","O(n)","Not supported","O(log n) by key order"],["Search by value or key","O(n), or O(log n) if sorted","O(n)","O(1) average","O(log n)"],["Insert at known position","O(n) due to shifting","O(1)","O(1) average","O(log n)"],["Keep items sorted","Possible, with shifting costs","Possible, with search costs","No","Yes, by design"],["Memory overhead","Low","One or two references per item","Table capacity plus entries","References per node"]]} />
+
+## Stacks and queues: discipline as a feature
+
+Stacks and queues are less about storage than about discipline: they restrict the order in which items may be removed, and that restriction is exactly what many problems need. A stack is last in, first out, like a pile of plates. It is the structure behind function calls, where each call pushes a frame and each return pops one; behind undo features in editors; behind the evaluation of expressions; and behind depth-first exploration of mazes, file systems, and game states. When a browser's back button returns you to the previous page, a stack is keeping the history.
+
+A queue is first in, first out, like a line at a ticket counter in any city on Earth. Queues organise print jobs, network packets, customer support tickets, and the tasks a server will handle next. A double-ended queue, or deque, allows insertion and removal at both ends and is a versatile building block. A priority queue relaxes strict order in a controlled way: items leave by priority rather than arrival, so an emergency department can treat the most urgent patient first and a scheduler can run the most important job next. Priority queues are usually implemented with a heap, a tree-shaped array arrangement that keeps the highest-priority item at the top and restores order in logarithmic time after each change.
+
+The lesson of stacks and queues is that restricting operations is a design tool. By promising not to reach into the middle, a program gains simplicity, predictable behaviour, and often speed. Many bugs in real systems come from using a general-purpose container where a disciplined one would have made the wrong action impossible to express.
+
+## Hash tables: the workhorse of modern software
+
+If one structure deserves the title of workhorse, it is the hash table. It stores key-value pairs — a name with a phone number, a product code with a price, a word with its count — and retrieves a value by key in constant time on average, regardless of how many entries the table holds. Dictionaries in Python, maps in many languages, database indexes, caches, and the symbol tables inside compilers all rest on this idea.
+
+The mechanism is elegant. A hash function converts a key into a number, which is reduced to an index into an array of buckets. To look up a key, compute its hash, go directly to the bucket, and check the few entries there. Collisions, where different keys land in the same bucket, are inevitable and handled either by storing a small list per bucket, called chaining, or by probing neighbouring slots, called open addressing. As the table fills, collisions multiply, so implementations grow and rehash the table when the load factor — entries divided by buckets — passes a threshold. A good hash function spreads keys evenly and is fast to compute; a bad one clusters keys and quietly degrades the table toward a slow list.
+
+<Callout title="Average case is a promise with conditions" tone="orange">Hash table operations are constant time on average when the hash function distributes keys well and the table is not overloaded. In the worst case, many collisions can make operations linear. Systems exposed to untrusted input also randomise hash functions, because an attacker who can predict collisions can deliberately slow a service down — a real attack class known as hash flooding.</Callout>
+
+Hash tables have limits that shape design. They do not keep keys in order, so questions such as finding all keys between two values, or the smallest key, are not their strength. Keys must be hashable and should not change while stored, since a changed key hashes to a different bucket and becomes unfindable. And iteration order, where it exists at all, is an implementation detail unless the language promises otherwise. When order matters, the tree family takes over.
+
+## Trees: hierarchy and ordered search
+
+A tree organises items hierarchically: a root, branches, and leaves, with no cycles. The shape appears wherever hierarchy is real — file systems, organisation charts, the document structure of a web page, the syntax of a program — and also where hierarchy is imposed for efficiency, as in search trees.
+
+A binary search tree keeps items ordered by a simple rule: everything in the left subtree of a node is smaller than the node, and everything in the right subtree is larger. Searching then resembles binary search, discarding half the remaining tree at each step — provided the tree stays balanced. Insert items in already-sorted order into a naive binary search tree and it degenerates into a chain, no better than a linked list. Balanced variants such as AVL trees and red-black trees perform rotations after insertions and deletions to keep height logarithmic, guaranteeing O(log n) search, insertion, and deletion. Standard library ordered maps and sets are commonly built this way, which is why they can iterate in sorted order and answer range questions that hash tables cannot.
+
+Real storage systems push the idea further. B-trees, invented at Boeing in the early 1970s, keep many keys per node so that the tree is short and each node matches the block size of a disk or solid-state drive. Databases and file systems around the world, from a banking core in Mumbai to a government registry in Estonia, use B-tree variants to find records among billions with only a handful of storage accesses. Tries, which branch on the characters of keys, power autocomplete and routing tables by sharing common prefixes. Heaps, mentioned earlier, are trees by shape and arrays by storage. The tree family is less a single structure than a design language for hierarchy and order.
+
+<StepList steps={[{title:"Name the dominant operations",body:"List what the program will do most: look up by key, insert, delete, scan in order, find extremes, or traverse relationships."},{title:"Estimate the scale",body:"A structure that is fine for hundreds of items may fail at millions. Decide the expected size and growth honestly."},{title:"Match operations to structures",body:"Key lookup points to hash tables, ordered data to balanced trees, relationships to graphs, sequences to arrays."},{title:"Check the constraints",body:"Consider memory, persistence, concurrency, and whether the standard library already provides a tested implementation."},{title:"Measure with realistic data",body:"Benchmarks on representative inputs reveal cache effects and constant factors that notation cannot."}]} />
+
+## Graphs: when relationships are the data
+
+Some data is fundamentally about connections. Cities linked by roads, people linked by friendships, web pages linked by hyperlinks, tasks linked by dependencies, proteins linked by interactions — these are graphs, consisting of vertices and edges. Edges may be directed, as with one-way streets or following relationships, and weighted, as with distances, costs, or travel times.
+
+Two standard representations embody the usual trade-offs. An adjacency list stores, for each vertex, the list of its neighbours; it is compact when edges are relatively few, which is true of most real networks, and it supports exploring neighbours efficiently. An adjacency matrix stores a grid marking every possible pair; it answers whether an edge exists in constant time but consumes memory proportional to the square of the vertex count, which becomes prohibitive for large sparse networks. Choosing between them is the same discipline as before: know your operations and your scale.
+
+On top of representation sit the classic graph algorithms: breadth-first search for shortest paths in unweighted networks and for exploring level by level, depth-first search for reachability and cycle detection, Dijkstra's algorithm for weighted shortest paths with non-negative weights, and topological sorting for ordering tasks with dependencies, as a build system or a university curriculum planner must do. Social network analysis, logistics, epidemiology, and recommendation systems all speak this language. When a problem statement mentions connections, routes, dependencies, or influence, reach for a graph before reaching for anything else.
+
+<PullQuote cite="Niklaus Wirth, computer scientist, in the title of his 1976 book">Algorithms plus data structures equals programs.</PullQuote>
+
+## Choosing in practice: a few worked examples
+
+Consider a word-frequency counter for analysing texts in several languages. The dominant operation is look up a word and increment its count, so a hash table is the natural core, with a final sort of the results if a ranked list is needed. Consider a leaderboard for a game with millions of players that must show the top hundred and update scores constantly. A balanced tree keyed by score, or a heap for the top entries, fits better than re-sorting everything after each game. Consider an autocomplete box that suggests place names as a traveller types. A trie, or a sorted array with binary search on prefixes, answers in time tied to the length of the typed prefix rather than the size of the gazetteer.
+
+Consider, finally, a delivery company planning routes among depots and customers. The road network is a graph, the vehicles' pending stops may be queues, the customer records live in a hash table or database index, and the day's schedule is an array of stops. Real systems compose structures the way sentences compose words. Fluency is knowing each structure's character well enough to combine them without forcing any one of them to do work it is bad at.
+
+Concurrency adds one more dimension. When many threads or processes share a structure, correctness requires synchronisation, and naive locking can serialise the very parallelism the system was built for. Concurrent hash tables, lock-free queues, and immutable persistent structures — which create a new version on each update while sharing most of the old — are responses to this pressure. They are advanced topics, but the underlying question is the familiar one: what operations must be fast, and what are we willing to pay?
+
+## Conclusion
+
+Arrays give instant access by position. Linked lists give cheap surgery at known positions. Stacks and queues give disciplined order. Hash tables give near-instant lookup by key. Trees give hierarchy and sorted order with guaranteed logarithmic operations. Graphs give a language for relationships. None is best in general; each is best for a pattern of operations at a scale, under constraints.
+
+That is why data structures deserve their place beside algorithms at the heart of computer science. The decision of how to organise data quietly determines what a program can do, how fast it can do it, and how gracefully it will grow. Choose the container to match the questions you will ask, and the answers will come quickly. Choose carelessly, and no amount of later optimisation will fully rescue the design.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [JSON Formatter](https://meridianparagon.com/json-formatter) — inspect nested objects and arrays, trees and key-value pairs in everyday form.
+- [UUID Generator](https://meridianparagon.com/uuid-generator) — generate the unique keys used to identify records.
+- [Line Sorter](https://meridianparagon.com/line-sorter) — sort lines of text and feel why ordering data matters.
+- [Remove Duplicate Lines](https://meridianparagon.com/remove-duplicate-lines) — deduplicate a list, the job hash sets do instantly.
+- [Jsonpath Tester](https://meridianparagon.com/jsonpath-tester) — query inside nested JSON the way you would traverse a tree.
+</ToolBox>
+
+## Sources and further reading
+
+- Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, and Clifford Stein, Introduction to Algorithms, MIT Press.
+- Niklaus Wirth, Algorithms + Data Structures = Programs, Prentice Hall, 1976.
+- Robert Sedgewick and Kevin Wayne, Algorithms, Addison-Wesley.
+- Donald E. Knuth, The Art of Computer Programming, Volume 3: Sorting and Searching, Addison-Wesley.
+- Rudolf Bayer and Edward M. McCreight, "Organization and Maintenance of Large Ordered Indexes", Acta Informatica, 1972.

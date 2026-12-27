@@ -1,0 +1,104 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+Type a question into a search box in Buenos Aires, Bangkok or Birmingham and, in a fraction of a second, you receive a ranked list drawn from a catalogue of hundreds of billions of pages. It feels like the engine read the whole web just now, for you. It did not. The reading happened earlier, continuously, by automated programs; what happens at the moment of your query is a lookup in an enormous pre-built index, followed by a ranking calculation that weighs hundreds of signals about relevance, quality and context. Understanding that division of labour — crawl first, index second, rank third — is the key to understanding search, including why some pages surface, why spam is a permanent arms race, and why artificial intelligence is now reshaping the results page.
+
+Search is also one of the great invisible infrastructures of modern life. It decides, in practice, which businesses get found, which news gets read, which medical advice a worried parent sees at midnight, and which version of a contested fact appears first. The engineers who build these systems think about relevance; the rest of us should think about relevance too, but also about incentives, because a ranking is never neutral. Every ordering promotes something. This article explains the machinery honestly, from crawling to PageRank to modern AI answers, so that the next results page you see reads less like magic and more like what it is: an opinionated, engineered answer to an ambiguous question.
+
+<KeyIdea title="The three-act structure of search">
+Crawling discovers pages, indexing organises them for instant lookup, and ranking decides the order for a particular query. Almost everything interesting in search — speed, spam, bias, AI answers — comes from tension between those three acts.
+</KeyIdea>
+
+## Crawling: reading the web before you ask
+
+A crawler, also called a spider or bot, is a program that fetches pages and follows links. It begins with a list of known addresses, downloads a page, extracts the links on it, adds the new addresses to its queue, and repeats, indefinitely. Google's crawler is called Googlebot; Bing's is Bingbot; other engines and many research projects run their own. Because the web is effectively unbounded — calendars generate infinite date pages, shops generate endless filter combinations — crawlers must choose where to spend their effort. They prioritise pages that are linked to often, that change frequently, and that a site itself signals as important, often through a sitemap file listing its key addresses.
+
+Crawling is also a matter of manners and cost. Every fetch consumes the site's bandwidth and computing, so well-behaved crawlers identify themselves, limit their rate, and obey the robots.txt file, a small text file in which a site can ask crawlers to stay away from certain paths. It is a request, not a lock; the file works because major engines honour it. Sites that truly need privacy use passwords and authentication, not robots.txt, a distinction beginners frequently get wrong with embarrassing results.
+
+Modern pages complicate crawling because much of their content is assembled by JavaScript in the browser rather than delivered as finished text. Engines therefore render pages, running the scripts much as a browser would, before indexing what they see. Rendering is expensive, so it may happen in a second pass after the initial fetch. This is one reason a brand-new page can take time to appear in results, and why pages that depend entirely on heavy scripts sometimes index poorly: the crawler's view and the human's view are not always identical.
+
+<StatRow stats={[{value:'1990',label:'Archie, an early search tool for FTP archives, appears'},{value:'1994',label:'WebCrawler indexes the full text of pages'},{value:'1998',label:'Google is founded, built around PageRank'},{value:'2015',label:'Google confirms RankBrain, a machine-learning ranking component'}]} />
+
+## Indexing: the inverted index, search's central trick
+
+Fetching pages is useless without a way to find, instantly, which pages contain which words. The data structure that makes this possible is the inverted index. A normal document lists words in order; an inverted index flips that around, mapping each word to the list of documents containing it, usually with positions, frequencies and other details. It is exactly the index at the back of a textbook, scaled to planetary size and sharded across vast numbers of machines.
+
+When you search, the engine looks up each query term in this index and intersects the lists: pages containing all your words, or the most important subset, become candidates. Because the lookup is precomputed, the candidate set arrives in milliseconds even though the catalogue is astronomically large. Everything else in ranking then operates on a manageable shortlist rather than the whole web. This is why search feels instantaneous while still being, underneath, a serious distributed-systems achievement.
+
+Indexing involves judgement calls that shape results. Text is normalised: case is folded, accents may be stripped, words may be reduced to stems so that running and runs can match. The engine records where words appear — title, headings, body, link text pointing to the page — because a word in a title usually signals topic more strongly than a word buried in a footer. It also deduplicates: the web is full of copies, printer-friendly versions and syndicated articles, and showing the same content ten times helps nobody, so engines cluster near-duplicates and choose a canonical representative. When a site owner complains that the wrong version of a page ranks, canonicalisation is often the invisible decision responsible.
+
+<Callout title="Indexing is not ranking" tone="orange">
+Being indexed means a page is in the catalogue and eligible to appear. Ranking decides whether it appears first or five-hundredth. Many sites are indexed perfectly well and simply outranked; the fixes for the two problems are entirely different.
+</Callout>
+
+## Ranking: from matching words to judging quality
+
+Early search engines ranked largely by keyword matching: how often, and where, the query words appeared. That was easy to game, and pages stuffed with repeated keywords rose to the top. The field's response came in layers. First came better text statistics, in the family of TF-IDF and BM25, which reward pages where query terms are prominent relative to the page and rare across the web — a word appearing everywhere, like the, carries little information, while a rare term is a strong signal. Then came link analysis, then user-behaviour signals, then machine learning over hundreds of features, and now large language models helping to interpret queries and assess content.
+
+It helps to separate two questions ranking must answer. Relevance asks whether a page is about the query. Quality asks whether it is good: accurate, original, well-made, from a source with a track record. A page can be relevant and dreadful, or excellent and off-topic. Modern systems blend both, with additional adjustments for freshness when the query implies recency — news, weather, scores — for location when the query implies place, and for the searcher's language and history. Two people typing the same words in different cities may legitimately receive different results, which is helpful for finding a plumber and more troubling when the query is about contested facts.
+
+<StepList steps={[{title:'Crawl',body:'Bots fetch pages and follow links, respecting robots.txt and prioritising important, frequently changing addresses.'},{title:'Render and parse',body:'The engine runs page scripts where needed, extracts text, links, titles and structured data, and detects duplicates.'},{title:'Index',body:'Words are stored in an inverted index with positions and context, ready for millisecond lookup.'},{title:'Understand the query',body:'Spelling is corrected, synonyms and intent are inferred, and the query may be expanded or reinterpreted.'},{title:'Rank and present',body:'Candidates are scored for relevance and quality, diversified, and assembled into a results page with snippets and features.'}]} />
+
+## PageRank: the web voting with links
+
+The insight that built Google was that links are votes. A page linked to by many pages is probably important; a page linked to by important pages is more important still. PageRank, named for Larry Page and described in a 1998 paper, formalises this as a random surfer who clicks links at random forever; a page's rank is the proportion of time the surfer spends there. The calculation is recursive — importance depends on the importance of the pages linking in — and is solved iteratively across the whole link graph.
+
+PageRank mattered because it used human judgement at web scale. Every link placed by an author was a small editorial endorsement, and aggregating billions of them produced a quality signal far harder to fake than keyword density. It also had a beautiful side effect: the anchor text of links, the clickable words, described the destination page in other people's language, helping engines understand pages whose own text was images or scripts.
+
+Links remain a major ranking input, though the modern system is far more guarded. Engines discount links that look bought, exchanged at scale, or placed in spam; they treat some links as nofollow, a hint that the linker does not vouch for the destination; and they weigh topical relevance, so a link from a respected medical institution counts differently for a health query than a link from an unrelated forum. The link graph is still a map of the web's trust, but it is read with considerably more suspicion than in 1998.
+
+<PullQuote cite="Sergey Brin and Lawrence Page, The Anatomy of a Large-Scale Hypertextual Web Search Engine, 1998">
+The importance of a Web page is an inherently subjective matter, which depends on the readers interests, knowledge and attitudes.
+</PullQuote>
+
+That sentence, from the founding paper, is worth remembering whenever results feel like objective truth. Ranking encodes choices about what importance means, made by engineers and companies, under commercial pressure. The choices are usually reasonable; they are never inevitable.
+
+## Understanding the query: intent behind the words
+
+Queries are terse and ambiguous. A search for jaguar might mean the animal, the car, or a sports team; a search for apple might mean fruit, a company, or a record label. Engines infer intent from context: the searcher's location, recent searches, the popularity of interpretations, and the other words present. They correct spelling, expand synonyms — couch and sofa, buy and purchase — and recognise entities, people, places and things, connecting them to knowledge graphs that store facts about the world in structured form.
+
+Intent is often classified into broad types. Navigational queries want a specific site. Informational queries want to learn. Transactional queries want to do something: buy, book, download. The same words can shift type with one added term, and the results page changes character accordingly — maps and opening hours for a local business, product listings for a purchase, long explanatory articles for a how-to question. Much of modern search quality comes from this interpretation layer rather than from ranking alone: answering the question the person meant, not merely matching the words they typed.
+
+Machine learning deepened this layer. RankBrain, confirmed by Google in 2015, helped interpret unfamiliar queries. Later systems such as BERT, based on the transformer architecture, improved understanding of word context in queries — the difference that small words like for and to make in a phrase. The direction is consistent: from strings of keywords toward something closer to meaning, though still statistical rather than truly comprehending.
+
+## Spam, SEO and the permanent arms race
+
+Wherever ranking decides money, manipulation follows. Search engine optimisation, SEO, is the legitimate craft of making pages findable: clear titles, descriptive headings, fast loading, honest structured data, content that genuinely answers the query. Spam is its shadow: keyword stuffing, hidden text, doorway pages, link farms, scraped or machine-spun content, and networks of fake sites built only to link to each other. The boundary is sometimes argued over, but the principle is stable — techniques that help users and engines understand real value are optimisation; techniques that deceive engines about value are spam.
+
+Engines fight back with algorithmic updates and manual penalties, and the history of search is punctuated by named updates that wiped out whole categories of trickery. The arms race has a predictable shape: a signal works, spammers exploit it, the signal is discounted or defended, and ranking moves toward signals that are costlier to fake, such as genuine reputation earned over time. For site owners the practical lesson is unfashionable but durable. Tactics decay; being the best answer to a real question, on a fast and honest site, compounds.
+
+<CompareTable head={['Practice','What it does','How engines treat it']} rows={[['Clear titles and headings','Describes the page accurately','Rewarded as good relevance signals'],['Earning editorial links','Other sites vouch for the content','A core quality signal'],['Keyword stuffing','Repeats terms to fake relevance','Discounted or penalised as spam'],['Buying links at scale','Manufactures the appearance of trust','Discounted, and can trigger penalties'],['Thin copied content','Adds pages without adding value','Filtered by quality and duplicate systems']]} />
+
+## Modern search: answers, not just links
+
+The results page itself has been transformed. Alongside the classic list of links sit featured snippets that extract a direct answer, knowledge panels, maps, shopping units, video carousels and, increasingly, AI-generated overviews that synthesise an answer from multiple sources with citations. Behind the scenes, retrieval systems combine keyword indexes with vector search, where text is represented as numbers capturing meaning, so a query can match pages that use different words for the same idea. Large language models then help interpret the query, re-rank candidates, and draft the synthesised answer.
+
+This shift brings real benefits — faster answers, better handling of complex questions, accessibility for people who struggle to sift ten blue links — and real tensions. Publishers ask whether synthesised answers use their work while sending them less traffic. Users must judge citations rather than sources directly. Errors, when the model synthesises confidently from weak material, can be harder to spot than a single bad page. The healthiest habit is unchanged from the early web, only more important: for anything consequential — health, money, law, safety — follow the citations to primary sources and check who is actually saying what.
+
+<Callout title="Search is a starting point, not a verdict" tone="green">
+Use results to find sources, then judge the sources. Who published this, what evidence do they show, when was it updated, and does an independent reputable source agree? Four questions that defeat most misinformation search can surface.
+</Callout>
+
+## What this means for readers and publishers
+
+For readers, the practical upshot is to search deliberately. Add context words to disambiguate. Use quotation marks for exact phrases when hunting a specific wording. Prefer primary sources for facts that matter, and notice when results are personalised or localised in ways that narrow what you see. For publishers — a blogger in Dhaka, a museum in Amsterdam, a small manufacturer in Ohio — the upshot is that discoverability is earned through the same qualities readers value: original, accurate, well-structured content, on a technically sound site, that other reputable sites choose to reference.
+
+Search engines are among the most complex systems ever built, yet their logic can be held in one hand: read the web in advance, organise it for instant lookup, interpret the question generously, and rank by relevance and trust. The arguments about search — over spam, over AI answers, over who gets seen — are really arguments about those ranking choices. Understanding the machinery does not settle the arguments, but it does let you take part in them with your eyes open.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [URL Encoder](https://meridianparagon.com/url-encoder) — encode the special characters queries carry in web addresses.
+- [Meta Tag Generator](https://meridianparagon.com/meta-tag-generator) — build the meta tags crawlers read first.
+- [Robots Txt Sitemap Generator](https://meridianparagon.com/robots-txt-sitemap-generator) — create the robots and sitemap files that guide crawlers.
+- [Keyword Density Checker](https://meridianparagon.com/keyword-density-checker) — measure how often words appear on a page.
+- [Serp Preview](https://meridianparagon.com/serp-preview) — preview how a page may appear in search results.
+</ToolBox>
+
+## Sources and further reading
+
+- Sergey Brin and Lawrence Page, The Anatomy of a Large-Scale Hypertextual Web Search Engine, Computer Networks, 1998.
+- Christopher Manning, Prabhakar Raghavan and Hinrich Schütze, Introduction to Information Retrieval, Cambridge University Press, freely available online.
+- Ricardo Baeza-Yates and Berthier Ribeiro-Neto, Modern Information Retrieval, Addison-Wesley.
+- Google Search Central documentation, developers.google.com/search.
+- Bing Webmaster Guidelines, Microsoft.
+- Stephen Robertson and Hugo Zaragoza, The Probabilistic Relevance Framework: BM25 and Beyond, Foundations and Trends in Information Retrieval, 2009.
+- Jacob Devlin and colleagues, BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding, 2019.

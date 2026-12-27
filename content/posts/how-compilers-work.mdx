@@ -1,0 +1,143 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Compilers Work: Turning Human Ideas Into Machine Instructions
+
+A programmer in Accra writes a few lines of Python. A game developer in Warsaw writes C++ that must render a scene sixty times per second. A bank in Singapore runs Java services that process payments around the clock. In each case, the text a human wrote is not what the computer executes. Somewhere between the editor and the processor, a remarkable piece of software has translated intention into action. That translator is a compiler, an interpreter, or, increasingly, a hybrid of both.
+
+Compilers are among the most intellectually satisfying programs ever built. They combine linguistics, mathematics, data structures, and deep knowledge of hardware. They must understand a language precisely enough to reject nonsense, cleverly enough to make programs fast, and carefully enough never to change what a correct program means. A bug in a compiler can corrupt every program it touches, which is why compiler engineering is treated with a seriousness usually reserved for bridges and aircraft.
+
+This article walks through the journey from source code to running program. We will meet lexing, parsing, abstract syntax trees, semantic analysis, intermediate representations, optimization, and code generation. We will compare interpreters, ahead-of-time compilers, and just-in-time compilation, and we will see why LLVM changed how language tools are built. Even if you never write a compiler, understanding one will change how you read error messages, choose languages, and reason about performance.
+
+<StatRow stats={[{value: '1957', label: 'year the first FORTRAN compiler was released'}, {value: '3', label: 'classic phases: front end, optimizer, back end'}, {value: '2003', label: 'year the LLVM project began at the University of Illinois'}, {value: '1', label: 'rule above all: preserve the meaning of the program'}]} />
+
+## The problem: two languages that could hardly differ more
+
+Human programming languages are designed for people. They have names for things, nested structure, comments, and abstractions such as classes, functions, and pattern matching. A processor, by contrast, understands a small set of primitive instructions operating on registers and memory: load this value, add those numbers, compare, jump if equal, store that result. There are no variables in the human sense, no objects, no strings as a native idea, only bits arranged by convention.
+
+Translation must bridge that gap while preserving meaning exactly. If a program computes a tax bill, sorts a list of patients by urgency, or steers a robot arm in a factory in Osaka, the compiled version must produce the same results as the source describes, including in edge cases the programmer may never have tested. Speed matters, sometimes enormously, but correctness is non-negotiable. An optimizer that makes a program fast and wrong has failed completely.
+
+It helps to picture a compiler as an assembly line of transformations. Each stage takes a representation of the program and produces a slightly more machine-oriented one, checking for errors along the way. The early stages care about language rules. The middle stages care about meaning and efficiency in a machine-independent way. The final stages care about the specific processor, its registers, and its instruction quirks.
+
+<KeyIdea title="A compiler is a pipeline of representations">
+Source text becomes tokens, tokens become a tree, the tree becomes a typed and checked structure, that becomes an intermediate representation, and only at the end does it become machine code. Each step is simpler to verify than one giant leap.
+</KeyIdea>
+
+## Lexing: from characters to tokens
+
+The first stage is lexical analysis, performed by a lexer or scanner. It reads the raw character stream and groups characters into tokens, the meaningful units of the language: keywords, identifiers, numbers, string literals, operators, and punctuation. Whitespace and comments, which matter to humans, are usually discarded. The lexer also records positions, so that later error messages can point to the exact line and column where something went wrong.
+
+Consider a small fragment of code.
+
+```text
+total = price * quantity + tax
+```
+
+The lexer sees an identifier, an equals sign, another identifier, a multiplication operator, and so on. It does not yet know whether the statement makes sense. It only knows that the characters form legal tokens. If the source contains an unterminated string or an illegal character, the lexer is where that problem is reported.
+
+Lexers are often built from regular expressions and finite-state machines, which is why tools for testing regular expressions are surprisingly relevant to compiler work. Each token type is described by a pattern, and the scanner matches the longest possible token at each position. This stage is fast and mechanical, and getting it right matters because every later stage trusts its output.
+
+## Parsing and the abstract syntax tree
+
+Tokens alone do not capture structure. The parser takes the token stream and checks it against the grammar of the language, building a tree that reflects how expressions and statements nest. This tree, after removing purely syntactic detail such as parentheses that have done their job, is called an abstract syntax tree, or AST.
+
+The AST is where precedence becomes explicit. In the expression `2 + 3 * 4`, the tree places multiplication below addition, meaning the multiplication is evaluated first, giving fourteen rather than twenty. In a statement such as an if-else, the tree holds the condition, the branch taken when it is true, and the branch taken when it is false. Functions contain bodies, bodies contain statements, and statements contain expressions, all as nodes in one navigable structure.
+
+Parsing algorithms come in families with names such as recursive descent, LL, and LR. Recursive descent, where each grammar rule becomes a function, is popular for hand-written parsers because it is readable and produces good error messages. Parser generators can build parsers from a grammar description automatically. Either way, the parser's job includes a delicate human task: when the code is malformed, explaining the problem helpfully. A missing closing brace in a file written by a tired student in Lima at midnight should produce a message that points to the real mistake, not a cascade of confusing complaints. Modern compilers invest heavily in diagnostics because they are the user interface of the language.
+
+<Callout title="Syntax is not meaning" tone="green">
+A program can be syntactically perfect and still be meaningless, just as a sentence can be grammatical nonsense. Parsing only establishes that the structure is legal. Deciding whether names exist and types agree is the next stage.
+</Callout>
+
+## Semantic analysis: does this program make sense?
+
+Semantic analysis walks the AST and enforces the rules that grammar alone cannot express. It builds symbol tables that record where each name is declared, what type it has, and which scope it belongs to. When code refers to a variable, the compiler resolves that reference to a specific declaration, respecting nested scopes and shadowing. When code calls a function, the compiler checks that the function exists, that the number and types of arguments match, and that the result is used sensibly.
+
+Type checking is the most visible part of this stage. In a statically typed language such as Rust, Go, Java, or TypeScript with strict settings, the compiler verifies before the program runs that operations receive compatible types. Adding a number to a date, calling a method that a class does not have, or forgetting to handle a possible null value can be caught at compile time, when fixing it is cheap. In dynamically typed languages such as Python or JavaScript, many of these checks happen at run time instead, which offers flexibility and moves some errors to later, sometimes into production.
+
+Semantic analysis also handles matters such as ensuring that a variable is assigned before use in languages that require it, that constant expressions are truly constant, that access rules for private members are respected, and that control flow does not fall off the end of a function that promised to return a value. Each rule is a small promise the language makes to its users, and the compiler is the referee.
+
+<PullQuote cite="A guiding principle of compiler design">
+A compiler should accept every correct program, reject every incorrect one, and explain its decisions clearly enough that a human can fix the problem.
+</PullQuote>
+
+## Intermediate representation: the meeting point
+
+After the front end has understood the program, most compilers lower it into an intermediate representation, or IR. An IR is a simpler, more uniform language than the source, designed for analysis and transformation. Complex constructs are broken into elementary steps. Expressions are flattened so each instruction does one thing. Control flow becomes explicit jumps between basic blocks, which are straight-line sequences of instructions with one entry and one exit.
+
+A widely used form is static single assignment, where each variable is assigned exactly once and later changes create new versions. This sounds restrictive, but it makes data flow wonderfully clear: the compiler can see precisely where every value came from and where it is used. Analyses that would be tangled in source code become tractable graph problems over the IR.
+
+The IR is also an architectural boundary. The front end knows the source language and produces IR. The back end consumes IR and produces machine code for a particular processor. The optimizer works on IR and benefits every language and every target at once. This separation is the insight behind LLVM, which we will return to shortly. It means a new language does not need a new optimizer and a new code generator for every chip, and a new chip does not need every language rewritten for it.
+
+## Optimization: making it faster without changing the answer
+
+Optimization is where compilers earn their reputation for cleverness. The optimizer analyses the IR and rewrites it into an equivalent program that runs faster, uses less memory, or consumes less energy. The word equivalent carries the whole weight of the enterprise. Every transformation must preserve observable behaviour for all inputs, including awkward ones.
+
+Some optimizations are local and intuitive. Constant folding evaluates expressions whose values are known at compile time, so a computation involving only literals is done once by the compiler rather than millions of times by the program. Dead code elimination removes instructions whose results are never used. Copy propagation replaces a variable with the value it is known to hold, often exposing further simplifications.
+
+Others require understanding loops, which is where programs spend most of their time. Loop-invariant code motion hoists a computation that does not change inside a loop to before the loop, so it runs once instead of on every iteration. Strength reduction replaces an expensive operation inside a loop with a cheaper incremental one. Vectorization rewrites a loop that processes values one by one into instructions that process several at once using the wide registers modern processors provide, which can transform image processing, scientific simulation, and machine learning kernels.
+
+Inlining replaces a function call with the body of the function itself. It removes call overhead and, more importantly, exposes the combined code to further optimization. But it also grows code size, and oversized code can overwhelm instruction caches, so compilers balance benefit against bloat using heuristics and, in profile-guided optimization, measurements from real runs of the program.
+
+<StepList steps={[{title: 'Analyse', body: 'The compiler builds control-flow and data-flow information: which blocks can follow which, where values are defined, and where they are used.'}, {title: 'Transform', body: 'Passes rewrite the intermediate representation, folding constants, removing dead code, simplifying loops, and inlining small functions.'}, {title: 'Repeat', body: 'One transformation often enables another, so optimization passes run in a carefully chosen sequence, sometimes several times.'}, {title: 'Verify the bargain', body: 'Every pass must preserve program meaning. Compiler test suites and formal methods exist largely to keep this promise honest.'}]} />
+
+Optimization levels expose this machinery to users. A debug build favours fast compilation and a close correspondence between source lines and machine instructions, so a debugger can show meaningful values. A release build spends more time optimizing and may rearrange code in ways that make debugging harder but execution faster. Choosing between them is choosing what you are optimizing for: your time, or the machine's.
+
+## Code generation: registers, instructions, and the final mile
+
+The back end turns optimized IR into machine code for a specific target, such as x86-64, ARM64, or RISC-V. Three problems dominate. Instruction selection chooses which processor instructions implement each IR operation, since one IR operation might map to a single instruction on one chip and a short sequence on another. Register allocation decides which values live in the processor's small set of fast registers and which must be spilled to memory, a decision that can change performance dramatically. Instruction scheduling orders instructions to keep the processor's pipelines busy while respecting dependencies between values.
+
+After code generation, an assembler produces object files, and a linker combines them with libraries into an executable or a shared library. Linking resolves references between separately compiled pieces, so a program written by a team in Nairobi, Berlin, and Sydney can be assembled from parts built at different times. Static linking copies library code into the executable. Dynamic linking leaves shared libraries to be loaded at run time, saving disk and memory and allowing security updates to libraries without rebuilding every application.
+
+The runtime environment completes the picture. Many languages depend on a runtime library for memory management, exception handling, threads, and input and output. Garbage-collected languages such as Java, Go, and C# rely on a collector that reclaims memory no longer reachable, freeing programmers from manual deallocation at the cost of some run-time work. The boundary between compiled code and runtime is invisible to most users, but it shapes performance, memory use, and the kinds of errors a program can produce.
+
+<Callout title="Why the same code runs at different speeds" tone="orange">
+Performance depends on the source language, the compiler and its settings, the target processor, the runtime, and the data itself. Comparing languages by a single benchmark number, without those details, is closer to folklore than engineering.
+</Callout>
+
+## Interpreters, compilers, and just-in-time compilation
+
+Not every language is compiled ahead of time into native machine code. An interpreter executes a program more directly, often by walking the AST or by running bytecode on a virtual machine. Interpretation starts quickly and is portable, which suits scripting, teaching, and interactive exploration. Its cost is speed: the interpreter re-decides what each instruction means every time it executes, so tight loops run far slower than compiled equivalents.
+
+Ahead-of-time compilation, used by C, C++, Rust, and Go in their usual modes, translates the whole program before it runs. Start-up is fast, performance is predictable, and the executable needs no language runtime beyond its libraries. The trade-offs are longer build times and a separate binary for each target platform, unless cross-compilation is arranged.
+
+Just-in-time compilation, or JIT, tries to take the best of both. Programs start by being interpreted or lightly compiled, while the runtime observes which parts are hot, meaning executed frequently. Those hot parts are then compiled to native code with optimizations informed by real behaviour, such as the actual types flowing through a function. If later behaviour contradicts an assumption, the runtime can deoptimize and fall back to safer code. Java's HotSpot virtual machine, JavaScript engines in browsers, and the .NET runtime all use versions of this strategy. It is why a web application written in JavaScript, a language once dismissed as slow, can run complex editors and games in a browser tab in São Paulo or Seoul.
+
+<CompareTable head={['Approach', 'When translation happens', 'Strengths', 'Trade-offs']} rows={[['Interpreter', 'While the program runs, step by step', 'Fast start, portable, simple tooling', 'Slow in computation-heavy loops'], ['Ahead-of-time compiler', 'Before the program runs', 'Fast, predictable execution', 'Build time, per-platform binaries'], ['Just-in-time compiler', 'During execution, for hot code', 'Adapts to real behaviour, portable bytecode', 'Warm-up time, memory for compiled code'], ['Transpiler', 'Source to another high-level language', 'Reuses an existing ecosystem', 'Debugging across two languages']]} />
+
+These categories blur in practice. Python compiles source to bytecode and interprets that, with newer versions adding adaptive specialization. Java compiles to bytecode ahead of time and JIT-compiles to native code while running. TypeScript transpiles to JavaScript, which browsers then JIT-compile. The interesting question is rarely which label applies. It is where translation happens, what information is available at that moment, and what the system does with it.
+
+## LLVM: the shared workshop
+
+LLVM began as a research project at the University of Illinois in 2003 and grew into the infrastructure behind a large share of modern language tooling. Its central idea is the clean IR boundary described earlier. Language front ends, such as Clang for C and C++, the Rust compiler, and Swift, translate source into LLVM IR. Shared optimization passes improve that IR. Back ends generate code for many targets, from server processors to phones to graphics hardware.
+
+The practical consequence is leverage. A small team creating a language for a niche domain, perhaps controlling instruments in a laboratory in Cape Town or describing financial contracts in London, can obtain a serious optimizer and multi-platform code generation without building them from scratch. Improvements to the shared passes benefit every language using them. The same modularity supports tools beyond compilers: static analysers that find bugs, sanitizers that detect memory errors during testing, and language servers that power editor features such as go-to-definition and instant error highlighting.
+
+LLVM is not the only such infrastructure. The GNU Compiler Collection, GCC, has served the free software world for decades with its own internal representations and a wide range of language front ends and targets. The existence of multiple mature toolchains is healthy. It spreads risk, encourages experimentation, and reminds us that no single design has a monopoly on good ideas.
+
+<KeyIdea title="Why modularity won">
+Separating front ends, optimizers, and back ends turned compiler construction from a heroic one-off effort into an ecosystem. New languages and new chips plug into shared machinery instead of starting from zero.
+</KeyIdea>
+
+## Conclusion: invisible, indispensable
+
+Compilers are easy to take for granted because they usually work silently and well. Yet every application you use, from a messaging app coordinating a family across three continents to the software guiding a train through the Alps, passed through this pipeline of lexing, parsing, checking, optimizing, and code generation, or through an interpreter or JIT performing the same duties at a different moment.
+
+Understanding the pipeline pays off immediately. Error messages stop being insults and start being directions to a stage and a rule. Performance surprises become questions about inlining, vectorization, and register pressure rather than mysteries. Language choices become trade-offs among start-up time, peak speed, safety checks, and tooling. And the next time a program you wrote runs correctly on a machine you have never seen, you will know how much quiet intelligence carried it there.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [JSON To Code](https://meridianparagon.com/json-to-code) — turn structured data into typed code, a small act of translation.
+- [Regex Generator](https://meridianparagon.com/regex-generator) — build the patterns lexers use to recognise tokens.
+- [Code Beautifier](https://meridianparagon.com/code-beautifier) — reformat source code and see structure made visible.
+- [CSS HTML JS Formatter](https://meridianparagon.com/css-html-js-formatter) — format web code the way parsers read it.
+- [String Escape Unescape](https://meridianparagon.com/string-escape-unescape) — escape and unescape strings, a daily compiler concern.
+</ToolBox>
+
+## Sources and further reading
+
+- Alfred V. Aho, Monica S. Lam, Ravi Sethi, and Jeffrey D. Ullman, Compilers: Principles, Techniques, and Tools, Pearson.
+- Keith D. Cooper and Linda Torczon, Engineering a Compiler, Morgan Kaufmann.
+- Robert Nystrom, Crafting Interpreters, Genever Benning.
+- Chris Lattner and Vikram Adve, LLVM: A Compilation Framework for Lifelong Program Analysis and Transformation, International Symposium on Code Generation and Optimization, 2004.
+- LLVM Project documentation, including the LLVM Language Reference Manual.
+- Oracle Java Documentation and V8 project documentation, for just-in-time compilation in practice.

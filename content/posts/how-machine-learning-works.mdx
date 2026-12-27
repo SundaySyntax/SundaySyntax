@@ -1,0 +1,121 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+A spam filter learns to recognise junk mail without anyone writing a rule for every possible scam. A phone unlocks by recognising a face in poor light. A translation app turns a sentence written in Dhaka into fluent English, then turns the reply back into Bangla. A weather model, a recommendation feed, a fraud detector at a bank in Nairobi and a crop-disease app used by a farmer in Punjab all rest on the same underlying idea. That idea is machine learning, and it is simpler to state than its reputation suggests: instead of programming every decision by hand, we show a computer many examples, let it adjust itself until its answers improve, and then ask it to generalise to examples it has never seen.
+
+That sentence contains the whole subject. Everything else — features, training, neural networks, transformers, large language models — is machinery for making those three steps work well: representing examples in a form a computer can use, adjusting a model so that it fits the examples, and checking that the fit is real rather than memorised. This article walks through that machinery slowly, because once the core loop is clear, the headlines about artificial intelligence become much easier to judge. Some of what follows is genuinely remarkable. Some of it is ordinary statistics wearing a dramatic costume. Knowing which is which is a form of literacy now, as basic as knowing how a search engine or a spreadsheet works.
+
+<KeyIdea title="The one-sentence version">
+Machine learning is the practice of finding patterns in data by optimisation: define a family of possible models, measure how wrong each one is on examples, and search for the model that is least wrong in a way that still works on new examples.
+</KeyIdea>
+
+## Rules written by people, patterns found by machines
+
+Traditional software is explicit. A programmer writes instructions: if the temperature is above a threshold, switch on the fan; if the password matches, open the account. The logic is inspectable, and when it fails, someone can usually point to the exact line responsible. This works beautifully when the rules are known and stable, which is why payroll systems, calculators and flight-control software are still mostly written this way.
+
+Many interesting problems do not come with tidy rules. Nobody can write a complete rulebook for recognising a cat in a photograph, because cats appear at every angle, in every light, partly hidden behind sofas and laundry baskets. Nobody can list every sentence that counts as abusive, every transaction that counts as fraud, or every combination of symptoms that should worry a doctor. For these problems, examples are easier to obtain than rules. We have millions of labelled photographs, transactions and medical records, even if no expert could compress their judgement into a decision tree on a whiteboard.
+
+Machine learning swaps the burden. The programmer no longer writes the decision rule; the programmer writes a learning procedure and supplies data. The procedure searches through a space of possible rules and keeps the one that performs best on the examples. The resulting model may be a simple weighted sum, a forest of decision trees, or a neural network with billions of adjustable numbers. In every case, the knowledge lives in those adjusted numbers rather than in human-readable instructions. That is both the power and the discomfort of the field: the model can capture patterns too subtle for us to articulate, and it can also capture patterns we never intended, including the biases of the data it was fed.
+
+<StatRow stats={[{value:'1943',label:'McCulloch and Pitts describe a mathematical model of a neuron'},{value:'1958',label:'Frank Rosenblatt introduces the perceptron'},{value:'2012',label:'AlexNet wins the ImageNet competition and revives deep learning'},{value:'2017',label:'The transformer architecture is published'}]} />
+
+The dates above are a useful antidote to hype. The basic ideas are old. What changed in the last two decades is scale: far more data, far more computing power, and engineering that lets very large models be trained reliably. A perceptron from the 1950s and a modern language model are distant cousins, not different species.
+
+## Data: the raw material, and the ceiling
+
+Every machine learning system begins with data, and data quietly sets the ceiling for everything that follows. A model cannot learn a distinction that its examples never show. If a hiring tool is trained only on past hiring decisions, it learns to imitate those decisions, including any unfairness baked into them. If a speech recogniser is trained mostly on one accent, it will struggle with others, not out of malice but out of ignorance. Engineers like to say that data is the new code, and the saying earns its keep: collecting, cleaning and labelling examples is usually where most of the real work happens.
+
+Data comes in many shapes. It can be a table, like rows of patients with columns for age, blood pressure and diagnosis. It can be images, audio waveforms, text, sensor readings from a factory in Penang, satellite pictures of floods, or the click history of shoppers in São Paulo. Before learning begins, this material must be split, typically into a training set used to adjust the model, a validation set used to choose between competing designs, and a test set kept untouched until the end. The discipline of holding data back matters enormously. A student who memorises the answer key looks brilliant until the exam changes the questions; a model evaluated on its own training data is in exactly that position.
+
+Quality beats quantity more often than marketing admits. Duplicated records, mislabelled examples, leaked information from the future and silent gaps in coverage can all poison a dataset. Consider predicting whether a loan will be repaid. If the training data accidentally includes a column that is only filled in after default, the model will lean on that column, score beautifully in testing, and fail in the real world where the column is empty at decision time. This failure, called leakage, is one of the most common reasons impressive prototypes disappoint after launch.
+
+<Callout title="A question worth asking any AI vendor" tone="orange">
+Ask what data the model was trained on, who labelled it, what was left out, and how performance was measured on data the model had never seen. If those questions get vague answers, the impressive demonstration is doing the persuading, not the evidence.
+</Callout>
+
+## Features: turning the world into numbers
+
+Computers do not learn from the world directly; they learn from numbers that describe the world. A feature is one such measurable description. For a house, features might be floor area, number of rooms, distance to the nearest station and the year it was built. For an email, features might be the presence of certain words, the number of links, and whether the sender is in the recipient's contacts. For a photograph, the raw features are simply pixel values, millions of them, and the model's job is to discover useful combinations — edges, textures, shapes — on its own.
+
+Choosing features used to be the central craft of the field, and in many practical systems it still is. A fraud team that invents a feature such as the number of transactions from one card in the last hour gives the model a head start that raw data alone might take far longer to reveal. Deep learning reduced the need for hand-designed features in areas like vision and language, because large networks learn their own internal representations. But representation never disappears as a problem; it just moves. Someone still decides how text is split into tokens, how audio is sampled, how categories are encoded, and what is thrown away before the model ever sees it.
+
+Features also carry risk. A feature can act as a proxy for something sensitive. Postcode can stand in for income or ethnicity; the name of a school can stand in for family wealth. Removing the obvious sensitive column does not remove the information if other columns quietly reconstruct it. This is why serious teams audit not only accuracy but also which inputs drive decisions, and why regulators in several countries now ask for explanations when automated systems affect access to credit, work or public services.
+
+## Supervised learning: learning from labelled examples
+
+The most common setup is supervised learning, where each training example comes with the correct answer, called a label. Show the model many photographs labelled cat or dog, and it learns to classify new photographs. Show it many houses with known sale prices, and it learns to predict prices. Classification predicts a category; regression predicts a number. Spam detection, medical image screening, translation and speech recognition are all, at heart, supervised problems, even when the labels were gathered in clever indirect ways.
+
+The learning itself is a search. Start with a model whose internal numbers — its parameters — are essentially random, so its predictions are poor. Measure the error with a loss function, a single number that grows when predictions are wrong and shrinks when they are right. Then adjust the parameters in the direction that reduces the loss, a little at a time, over and over, across the whole dataset. The standard method for deciding how to adjust is gradient descent: compute, for each parameter, whether nudging it up or down would reduce the error, and nudge accordingly. It is the mathematical equivalent of walking downhill in fog, feeling the slope with your feet.
+
+<StepList steps={[{title:'Collect and split the data',body:'Gather examples with labels, clean them, and hold back validation and test sets that training never touches.'},{title:'Choose a model family',body:'Pick a structure suited to the problem, from a simple linear model to a deep neural network.'},{title:'Train by reducing loss',body:'Show examples in batches, measure error, and adjust parameters by gradient descent, repeating for many passes.'},{title:'Validate and tune',body:'Use the validation set to choose settings such as model size and learning rate without peeking at the test set.'},{title:'Test once, then monitor',body:'Report performance on the untouched test set, deploy carefully, and keep watching because the real world drifts.'}]} />
+
+Two failure modes haunt this process. Underfitting means the model is too simple to capture the pattern, like drawing a straight line through data that curves. Overfitting means the model has memorised the training examples, noise included, and performs worse on anything new. The art of the field lies between the two: enough capacity to learn the real signal, enough restraint — through more data, simpler models, or techniques such as regularisation and early stopping — to ignore the noise. When someone says a model generalises well, they mean it has found that middle ground.
+
+## Unsupervised, self-supervised and reinforcement learning
+
+Not every problem arrives with labels. Unsupervised learning looks for structure in unlabelled data: grouping customers into segments, compressing data into fewer dimensions, or flagging anomalies that do not resemble anything seen before. A bank might use it to spot unusual transaction patterns; a streaming service might use it to discover clusters of similar listeners in Jakarta, Lagos and Berlin without anyone naming the genres in advance.
+
+Self-supervised learning is the quiet revolution behind modern language and vision models. The trick is to manufacture labels from the data itself. Hide a word in a sentence and ask the model to predict it; hide part of an image and ask the model to reconstruct it. The data provides both the question and the answer, so training can use enormous unlabelled collections — essentially the public text of the internet — without paying humans to annotate each example. A model trained this way learns a great deal about how language works before anyone asks it to do a specific job.
+
+Reinforcement learning is different again. An agent takes actions in an environment and receives rewards or penalties, learning a strategy that maximises total reward over time. It is how programs learned to play Go and chess at superhuman level, how robots learn to grasp objects, and how some data centres tune their cooling. It is powerful and finicky: designing the reward is designing the behaviour, and an agent will exploit any loophole in the reward with cheerful literalism, like a student who learns to game the marking scheme instead of learning the subject.
+
+<CompareTable head={['Approach','What the data provides','Typical uses','Watch out for']} rows={[['Supervised','Examples with correct labels','Classification, prediction, translation','Label cost and label bias'],['Unsupervised','Examples with no labels','Clustering, anomaly detection, compression','Clusters may not mean what you hope'],['Self-supervised','Labels derived from the data itself','Language and vision foundation models','Learns correlations, not truth'],['Reinforcement','Rewards for actions in an environment','Games, robotics, control systems','Reward loopholes and unstable training']]} />
+
+## Neural networks: layers of simple units
+
+A neural network is a model built from many simple units arranged in layers. Each unit takes numbers from the previous layer, multiplies them by weights, adds them up, and passes the result through a non-linear function. That non-linearity is essential: without it, stacking layers would collapse into a single linear calculation, no more expressive than one layer. With it, each layer can build more abstract features from the ones below — edges into textures, textures into shapes, shapes into objects; characters into words, words into phrases, phrases into meaning.
+
+Training a network means adjusting all of its weights, sometimes billions of them, using an algorithm called backpropagation. Backpropagation works backwards from the error, calculating how much each weight contributed to the mistake, so gradient descent knows how to nudge every weight at once. The mathematics dates to the 1980s and earlier; what made it practical at scale was faster hardware, especially graphics processors originally built for games, plus better initialisation, normalisation and optimisation tricks accumulated by thousands of researchers.
+
+Architecture is where human design re-enters. Convolutional networks, which scan images with small shared filters, transformed computer vision. Recurrent networks processed sequences step by step and powered early translation and speech systems. Each architecture encodes an assumption about the structure of the problem — that nearby pixels are related, that word order matters — and good assumptions let models learn from less data. Choosing an architecture is therefore not a matter of fashion; it is a bet about what kind of pattern the world contains.
+
+<PullQuote cite="George Box, statistician">
+All models are wrong, but some are useful.
+</PullQuote>
+
+That famous line, written about statistics long before deep learning, remains the healthiest attitude toward any model. A neural network is an approximation machine. The question is never whether it is perfectly right, but whether its errors are small enough, and of the right kind, for the job it is being given.
+
+## Transformers and large language models
+
+The transformer, introduced in a 2017 paper titled Attention Is All You Need, reorganised sequence modelling around a mechanism called attention. Earlier systems read a sentence one word at a time and tried to remember everything in a fixed-size summary, which faded over long passages. Attention lets every word look directly at every other word and decide which ones matter for its meaning. In the sentence about the animal crossing the street because it was tired, attention helps the model connect the pronoun to the animal rather than the street. Because these comparisons can be computed in parallel, transformers train efficiently on very large datasets, and that efficiency changed the economics of the whole field.
+
+A large language model is a transformer trained, self-supervised, to predict the next token of text, where a token is a chunk of characters roughly the size of a word piece. That single objective, pursued at enormous scale, produces surprising abilities: summarising, translating, writing code, answering questions, imitating styles. It is worth being precise about why. Predicting text well requires modelling a great deal of the world that text describes — grammar, facts, reasoning patterns, social conventions — so the model internalises statistical structure that transfers to many tasks. After this pre-training, models are usually fine-tuned with human feedback to be more helpful and less harmful, a stage that shapes behaviour but does not rebuild the underlying knowledge.
+
+It is equally important to say what such a model is not. It does not retrieve answers from a database of verified facts, and it does not know when it is guessing. It generates plausible continuations, which are often correct and sometimes confidently wrong — the failure everyone calls hallucination. It has no direct access to the present moment unless connected to tools or search. Its knowledge reflects its training data, with the same gaps and skews. Treating it as a tireless, well-read, occasionally confabulating assistant is about right; treating it as an oracle is how embarrassing errors get published.
+
+<Callout title="Why scale changed everything" tone="green">
+Three ingredients multiplied together: data measured in trillions of words, compute measured in thousands of specialised chips, and an architecture that uses both efficiently. None of the three alone explains modern AI. Together they turned a research technique into general-purpose infrastructure.
+</Callout>
+
+## Evaluation, limits and bias
+
+A model is only as trustworthy as its evaluation. Accuracy alone can mislead: a disease screening test that always says healthy is accurate when the disease is rare, and useless. Serious evaluation looks at the kinds of errors separately, at performance across subgroups, at calibration — whether predicted probabilities match real frequencies — and at behaviour under distribution shift, when the world changes after deployment. A model trained before a pandemic, an election or a currency reform may quietly decay while its dashboard still glows green.
+
+Bias deserves plain language. Models learn from human-generated data, so they inherit human patterns, including unfair ones. Face recognition systems have historically performed worse on some demographic groups because training data over-represented others. Language models can reproduce stereotypes present in text. Recommendation systems can amplify whatever keeps people clicking, which is not always what keeps them informed. None of this is inevitable, but none of it fixes itself. It takes representative data, subgroup evaluation, human oversight for consequential decisions, and a willingness to not deploy a system whose errors fall hardest on people with the least power to complain.
+
+There are also hard limits. Machine learning finds correlations; establishing causation usually needs experiments or careful design. Models struggle with rare events, with reasoning that requires many exact steps, and with situations unlike anything in training. They can be fooled by adversarial examples — inputs crafted to look normal to humans while flipping the model's answer. And every large model carries an environmental cost in energy and hardware that honest accounting should include. A mature field talks about these limits in the same breath as its achievements.
+
+## How to think about machine learning, whatever your job
+
+You do not need to train a model to reason well about one. Ask four questions. What data taught it, and what might that data be missing? What exactly is it predicting, and how was success measured on unseen examples? What happens when it is wrong, and who bears that cost? And how will anyone notice when the world drifts away from the training data? Those questions work whether the system is sorting mail in Toronto, approving loans in Mumbai, or drafting text on your laptop.
+
+Machine learning is best understood not as magic and not as a fad, but as a new kind of tool: one that trades explicit rules for learned patterns, gaining flexibility and losing transparency in the bargain. Used where patterns are real, data is representative and errors are tolerable or checkable, it is extraordinarily useful. Used where those conditions fail, it produces confident nonsense at scale. The technology will keep improving. The judgement about where it belongs remains, properly, a human job.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Word Counter](https://meridianparagon.com/word-counter) — measure text length and frequency, the raw material of language models.
+- [Text Diff](https://meridianparagon.com/text-diff) — compare two drafts or model outputs word by word.
+- [Text Summarizer](https://meridianparagon.com/text-summarizer) — condense a passage, a task language models are judged on.
+- [Image Caption Generator](https://meridianparagon.com/image-caption-generator) — generate captions for images, a classic vision-language task.
+- [Reading Time Calculator](https://meridianparagon.com/reading-time-calculator) — estimate reading time from word count and speed.
+</ToolBox>
+
+## Sources and further reading
+
+- Christopher Bishop, Pattern Recognition and Machine Learning, Springer.
+- Ian Goodfellow, Yoshua Bengio and Aaron Courville, Deep Learning, MIT Press.
+- Trevor Hastie, Robert Tibshirani and Jerome Friedman, The Elements of Statistical Learning, Springer.
+- Ashish Vaswani and colleagues, Attention Is All You Need, Advances in Neural Information Processing Systems, 2017.
+- Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, ImageNet Classification with Deep Convolutional Neural Networks, 2012.
+- Google Machine Learning Crash Course, developers.google.com/machine-learning.
+- Stanford CS229 Machine Learning course materials, Stanford University.
+- National Institute of Standards and Technology, AI Risk Management Framework.

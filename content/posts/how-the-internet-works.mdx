@@ -1,0 +1,129 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How the Internet Works: What Really Happens When You Open a Website
+
+You tap a link on a train in Tokyo, in a café in Nairobi, or at a desk in Berlin. A second or two later, a page appears, complete with photographs, fonts, video, and buttons that respond the moment you touch them. It feels instantaneous and almost magical. Underneath that calm surface, however, is one of the most elaborate cooperative systems humans have ever built: billions of devices, operated by thousands of independent organizations, agreeing to move small pieces of data across continents without any single company or government running the whole thing.
+
+The internet is not a single network. It is a network of networks. Your home Wi-Fi, a university campus in Toronto, a mobile operator in Bangladesh, a bank in Frankfurt, and a cloud data centre in Virginia are all separate networks. What makes them one internet is a shared set of rules, called protocols, for addressing machines, breaking messages into pieces, forwarding those pieces toward their destination, and reassembling them reliably at the other end. Once you understand those rules, many everyday mysteries become clear: why a video call can survive a weak signal, why a website can load from a server on another continent, and why typing a familiar name can find a machine you have never heard of.
+
+This article follows a single request from beginning to end. We will look at packets, IP addresses, routing, TCP and UDP, DNS, and HTTP and HTTPS. Along the way we will see why the design choices made in the 1970s, when the network was small and academic, still shape the experience of a child doing homework on a phone today.
+
+<StatRow stats={[{value: '1970s', label: 'the decade when TCP and IP were designed'}, {value: '32 bits', label: 'length of an IPv4 address'}, {value: '128 bits', label: 'length of an IPv6 address'}, {value: '53', label: 'the well-known port for DNS'}]} />
+
+## The big idea: move packets, not phone calls
+
+Older telephone networks worked by circuit switching. When you called someone, the network reserved a dedicated path between the two phones for the duration of the call. That made sense for a steady stream of voice, but it wasted capacity whenever either person paused, and it tied up equipment even when nothing was being said.
+
+The internet took a different approach: packet switching. A message, whether it is an email, a photograph, or a request for a web page, is chopped into smaller chunks called packets. Each packet carries a header with control information, including where it came from and where it is going, plus a payload containing a slice of the actual data. Routers forward each packet independently, hop by hop, toward its destination. Different packets from the same message may even travel by different routes, arrive out of order, and be put back together by the receiving computer.
+
+That independence is the source of the internet's resilience and its efficiency. A link can be shared by thousands of conversations at once, because packets from different users are interleaved. If a cable is cut or a router fails, later packets can be sent another way. The network does not need to know what a packet means. It only needs to move it closer to its destination. Intelligence lives mostly at the edges, in phones, laptops, and servers, while the core stays comparatively simple. Engineers often call this the end-to-end principle, and it is a major reason new applications, from video streaming to online banking, could be invented without rebuilding the network itself.
+
+<KeyIdea title="The core idea">
+The internet does not reserve a private road for your data. It breaks data into addressed packets, shares every road among everyone, and lets the computers at the two ends sort out order, loss, and meaning.
+</KeyIdea>
+
+Imagine posting a long letter as fifty numbered postcards. Each postcard has the destination address written on it. Postal workers do not need to read the message or keep all fifty together; they simply send each card in the right general direction. The recipient collects the cards, notices any missing numbers, asks for replacements if needed, and reads them in order. Packet switching is that idea, executed by machines at extraordinary speed.
+
+## Addresses: giving every machine a place to be found
+
+For a packet to travel, it needs addresses. On the internet, those are IP addresses, defined by the Internet Protocol. An IPv4 address is 32 bits long and is usually written as four numbers separated by dots, such as `192.0.2.10`. Each number represents eight bits. IPv4 provides roughly 4.3 billion possible addresses, which once seemed generous. It no longer is. Phones, laptops, televisions, cars, watches, cameras, and industrial sensors have long since outnumbered that supply.
+
+IPv6 was designed to solve the shortage. An IPv6 address is 128 bits long, written in hexadecimal groups separated by colons. The address space is so large that scarcity is effectively removed as a design constraint. Adoption has been gradual because the whole ecosystem, from home routers to corporate firewalls to monitoring tools, had to learn the new protocol while the old one kept working. Many networks now run both side by side, a state called dual stack.
+
+In practice, the address your laptop uses at home is often a private address, meaningful only inside your local network. Your router performs network address translation, usually shortened to NAT, so that many devices in a home or office can share one public address seen by the outside world. When a reply comes back, the router remembers which internal device asked for it and delivers it correctly. NAT helped stretch IPv4 for decades, although it also complicates direct device-to-device communication, which is one reason video calling and gaming systems need clever techniques to find each other.
+
+An IP address identifies a network interface, not a person and not exactly a place. A large website may be served from many addresses in many countries. A single server may host thousands of websites behind one address. Your phone may change address when you move from Wi-Fi to mobile data. Addresses are best understood as return labels for packets, not as identities.
+
+<Callout title="A useful distinction" tone="green">
+An IP address answers the question of where to send packets. It does not, by itself, tell you who owns a website, whether the content is trustworthy, or where a human being is sitting. Those questions belong to other layers of the system.
+</Callout>
+
+## Routing: no map of the whole world, just good next steps
+
+If packets are postcards, routers are sorting offices. A router receives a packet, reads the destination address in the header, consults its routing table, and forwards the packet through one of its outgoing links to the next router. No ordinary router holds a complete, moment-by-moment map of the entire internet. Instead, each router knows a set of routes, often summarized into prefixes, which are ranges of addresses that share a common beginning. When several routes match a destination, the router generally chooses the most specific one, a rule called longest-prefix matching.
+
+Inside one organization, such as a university or an internet service provider, routers exchange reachability information using interior routing protocols. Between organizations, the dominant protocol is the Border Gateway Protocol, or BGP. Each large network, called an autonomous system, announces to its neighbours which address ranges it can reach. Those announcements propagate outward, allowing a provider in São Paulo to learn a path toward a network in Seoul without any central directory.
+
+BGP is built on trust and policy as much as on pure distance. Networks choose routes based on business relationships, cost, capacity, and local preference, not simply on geography. That is why traffic between two nearby cities can occasionally travel through a distant exchange point, and why a mistaken announcement by one operator can briefly attract traffic meant for somewhere else. The system works remarkably well most of the time, but its cooperative nature means careful configuration and monitoring matter.
+
+<PullQuote cite="A common summary of the end-to-end principle">
+Keep the core of the network simple, and put the intelligence at the edges.
+</PullQuote>
+
+## Ports: many conversations on one machine
+
+An IP address gets a packet to a machine. But a modern machine runs many programs at once: a browser, a mail client, a music app, a software updater. How does the operating system know which program should receive which packet? The answer is the port number, a 16-bit value carried by transport protocols such as TCP and UDP. Well-known services listen on agreed ports. HTTPS normally uses port 443, HTTP uses port 80, and DNS traditionally uses port 53. Your browser, when it connects outward, chooses a temporary source port for that conversation, so replies can be matched to the right tab and the right request.
+
+## TCP and UDP: reliability or speed, chosen per job
+
+IP itself makes a modest promise. It tries to deliver packets, but it does not guarantee that they will arrive, arrive once, or arrive in order. That best-effort design keeps routers simple. The transport layer, running on the sending and receiving computers, adds the guarantees an application actually needs. The two classic choices are TCP and UDP.
+
+TCP, the Transmission Control Protocol, provides a reliable, ordered stream of bytes. Before data flows, the two ends perform a handshake to agree on starting sequence numbers. Every byte is numbered. The receiver acknowledges what it has received, the sender retransmits what appears lost, and duplicate or out-of-order data is sorted before being handed to the application. TCP also performs congestion control: it probes how fast the path can accept data and slows down when packets are lost or delayed, so that many competing flows can share a bottleneck without collapsing it. When you download a file, load a web page over a classic connection, or send email, correctness matters more than a tiny delay, and TCP is a natural fit.
+
+UDP, the User Datagram Protocol, is deliberately minimal. It adds ports and a checksum to IP and then gets out of the way. There is no handshake, no acknowledgement, no retransmission, and no ordering. That sounds like a defect until you consider a live voice call between a student in Accra and a teacher in London. If a fraction of a second of audio is lost, it is better to skip it and keep the conversation current than to pause everything while an old sound is fetched again. Games, live broadcasts, and many real-time systems make the same choice. Modern protocols can also build their own reliability on top of UDP when they want finer control than TCP offers. QUIC, used by HTTP/3, does exactly that, combining encryption with faster connection setup and independent streams so that one lost packet need not stall unrelated data.
+
+<CompareTable head={['Question', 'TCP', 'UDP']} rows={[['Delivery guarantee', 'Reliable, with retransmission', 'Best effort only'], ['Ordering', 'Bytes delivered in order', 'Packets may arrive out of order'], ['Setup', 'Handshake before data', 'No handshake'], ['Typical uses', 'Web, email, file transfer', 'Voice, games, live media, DNS lookups'], ['Main cost', 'Delay when loss occurs', 'Application must handle loss itself']]} />
+
+Neither protocol is better in the abstract. They are tools shaped by the cost of being late versus the cost of being wrong. A bank transfer must not lose or duplicate instructions. A football livestream must not fall minutes behind the stadium. Good network design begins by asking which failure hurts more.
+
+## DNS: the phone book that is really a distributed database
+
+People remember names; packets need addresses. The Domain Name System, DNS, bridges that gap. When you type a name such as `example.org`, your device asks a resolver, often operated by your internet provider or a public resolver service, to find the records associated with that name. The resolver may already have the answer cached from a recent query. If not, it works through a hierarchy. Root servers point it toward the servers responsible for the top-level domain, such as `.org`. Those servers point it toward the authoritative servers for the specific domain. The authoritative server finally returns records, including address records that map the name to IPv4 or IPv6 addresses, mail records that direct email, and text records used for verification and security policies.
+
+Each answer carries a time to live, telling caches how long they may reuse it. Short lifetimes make changes propagate quickly but generate more queries. Long lifetimes reduce load and speed up repeat visits but delay updates. DNS is therefore not a single phone book stored in one place. It is a globally distributed, heavily cached database, updated by millions of domain owners, and queried constantly by nearly every application on earth.
+
+DNS was designed in a more trusting era, so security has been layered on over time. DNSSEC adds cryptographic signatures so a resolver can verify that records really came from the domain owner and were not altered. Encrypted transports such as DNS over HTTPS and DNS over TLS protect queries from being read or modified by observers on the local network. These protections answer different questions, and serious deployments may use both.
+
+<Callout title="Why a site can work for one person and not another" tone="orange">
+Because DNS answers are cached in many places, and because large services return different addresses to different regions, two people asking for the same name may reach different servers. During an outage or a configuration change, one person may see the new answer while another still holds the old one until the cache expires.
+</Callout>
+
+## HTTP and HTTPS: the language of the web
+
+Once your browser has an address, it needs to ask for something. On the web, that conversation usually uses HTTP, the Hypertext Transfer Protocol. A request names a method, such as GET for retrieving a page or POST for submitting a form, a path identifying the resource, and headers describing the browser, acceptable formats, language preferences, and cookies. The server replies with a status code, headers, and a body. A status of 200 means success. A status in the 300 range usually means a redirect. A 404 means the resource was not found, and a 500 means something failed on the server side.
+
+A single visible page is rarely a single request. The first HTML document references style sheets, scripts, fonts, and images, each of which may require its own request, often to different hosts. Browsers fetch these in parallel, reuse connections, and cache copies locally so that returning to a site does not mean downloading everything again. Servers, in turn, may be a single program on one machine or a vast fleet behind load balancers, with databases, caches, and queues hidden behind the response.
+
+HTTPS is HTTP carried inside TLS, Transport Layer Security. TLS does three essential jobs. It encrypts the traffic so observers on the path cannot read it. It detects tampering. And it authenticates the server using a certificate, issued by a certificate authority, that binds a public key to a domain name. When your browser shows a padlock, it has checked that the certificate is valid, unexpired, issued by an authority it trusts, and matches the name you asked for. Encryption without that identity check would merely give you a private conversation with a stranger.
+
+<KeyIdea title="What the padlock means">
+HTTPS protects the connection between your browser and the named site. It does not guarantee that the site is honest, competent, or safe to buy from. A fraudulent site can have a perfectly valid certificate for its own misleading name.
+</KeyIdea>
+
+## Putting it together: opening a website, step by step
+
+Now we can follow the whole journey. Suppose a nurse in Manila opens a medical reference site hosted partly in Singapore, while a colleague in Madrid opens the same name at the same moment. Their browsers perform the same logical steps, even though the physical paths differ completely.
+
+<StepList steps={[{title: 'Interpret the name', body: 'The browser checks its own cache and the operating system cache for a recent DNS answer. If none is available, it asks a resolver, which queries the DNS hierarchy and returns one or more IP addresses, often choosing a nearby service location.'}, {title: 'Open a connection', body: 'For a classic HTTPS connection, the browser starts a TCP handshake with the chosen address on port 443. Packets cross the local network, the provider network, and possibly international links, forwarded router by router.'}, {title: 'Establish trust and encryption', body: 'The browser and server perform a TLS handshake, agree on cryptographic parameters, and verify the server certificate for the requested name. From this point the application data is encrypted.'}, {title: 'Request the page', body: 'The browser sends an HTTP request for the document, including headers for language, accepted formats, and any cookies for that site. The server, or a cache in front of it, prepares a response.'}, {title: 'Fetch the supporting resources', body: 'As the HTML arrives, the browser discovers style sheets, scripts, fonts, and images. It requests them in parallel, reusing connections where possible and serving unchanged items from its local cache.'}, {title: 'Render and keep going', body: 'The browser lays out the page, runs scripts, and displays content progressively. Later clicks, searches, and updates repeat the request cycle, often over connections that are already open.'}]} />
+
+## When things go wrong
+
+Understanding the layers turns a vague complaint, the internet is down, into a diagnosable question. If a device has no Wi-Fi association, the problem is local and wireless. If it has an address but cannot reach its router, the local network is at fault. If it can reach numeric addresses but names fail, DNS is suspect. If one site fails while others load, the issue may be that site, its certificate, or the route toward it. If everything works but slowly at the same hour each evening, congestion on a shared link is likely.
+
+The internet also fails in interesting social ways. A misconfigured router can announce routes it should not. A cut submarine cable can force traffic onto longer paths. A popular site can be overwhelmed by legitimate attention or by a distributed denial-of-service attack, in which many machines flood it with traffic. Defences exist at every layer, from filtering and rate limiting to distributing a service so widely that no single point can be saturated easily. Resilience is not an accident; it is the accumulated result of redundancy, monitoring, and operators cooperating under pressure.
+
+## Why this design endured
+
+The internet succeeded not because its first design was perfect, but because it was permissive. It assumed networks would differ, links would fail, and applications not yet imagined would need to run on top. By keeping the core focused on moving packets between addresses, and by publishing open standards that anyone could implement, it allowed a student in Helsinki, a startup in Bangalore, and a research lab in California to build on the same foundation without asking permission from a central owner.
+
+That openness carries responsibilities. The same properties that let a small publisher reach the world also let spam, fraud, and attacks travel. Security, privacy, and reliability therefore have to be engineered at every layer, from encrypted DNS and HTTPS to careful routing hygiene and honest status communication when services fail. The network will not make those choices for us. It simply carries the packets, faithfully and indiscriminately, toward the addresses we give it.
+
+Next time a page loads, picture the postcards: named, numbered, encrypted, routed through sorting offices you will never see, and reassembled in your hand. The miracle is not that it is complicated. The miracle is that so many independent systems agree, every second, to make it look simple.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [DNS Lookup](https://meridianparagon.com/dns-lookup) — inspect the records that turn a domain name into an address.
+- [IP Lookup](https://meridianparagon.com/ip-lookup) — learn what an IP address can and cannot tell you.
+- [Subnet Calculator](https://meridianparagon.com/subnet-calculator) — see how address ranges are divided into networks.
+- [What Is My IP](https://meridianparagon.com/what-is-my-ip) — check the public address your connection presents to the world.
+- [CIDR Calculator](https://meridianparagon.com/cidr-calculator) — work out CIDR ranges, the notation routing tables use.
+</ToolBox>
+
+## Sources and further reading
+
+- Andrew S. Tanenbaum and David J. Wetherall, Computer Networks, Pearson.
+- James F. Kurose and Keith W. Ross, Computer Networking: A Top-Down Approach, Pearson.
+- W. Richard Stevens, TCP/IP Illustrated, Volume 1, Addison-Wesley.
+- Internet Engineering Task Force, RFC 791 for the Internet Protocol, RFC 768 for UDP, RFC 9293 for TCP, and RFC 1035 for DNS.
+- Internet Engineering Task Force, RFC 9110 for HTTP semantics and RFC 8446 for TLS 1.3.
+- Cloudflare Learning Center and the Internet Society, introductory explainers on DNS, BGP, and internet infrastructure.

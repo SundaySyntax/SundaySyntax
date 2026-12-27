@@ -1,0 +1,121 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+Every day, a nurse in Accra logs into a hospital system, a shopkeeper in Karachi accepts a mobile payment, a student in Warsaw submits coursework, and a grandmother in Toronto video-calls her family. Each of those ordinary moments depends on a quiet promise: that the person on the other end is who they claim to be, that the message was not altered on the way, and that private information stays private. Cybersecurity is the discipline of keeping that promise in a world where computers are connected to everyone, including people actively trying to break it.
+
+It is tempting to picture cybersecurity as a purely technical subject, all firewalls and code. In practice it sits at the meeting point of mathematics, engineering and human behaviour. The strongest encryption in the world does not help if an employee is tricked into typing a password into a fake login page. The most careful staff training does not help if the software they use has an unpatched flaw that any stranger can exploit. Good security therefore works in layers, assumes some layers will fail, and plans for that day in advance. This article explains the core ideas — the goals security protects, how passwords and encryption actually work, how secure connections are established, how the common attacks succeed, and how defence in depth ties it all together.
+
+<KeyIdea title="Security is about managing risk, not eliminating it">
+No system connected to a network can be made perfectly safe. The real goal is to understand what you are protecting, who might attack it, and how much protection is worth its cost in money, time and convenience.
+</KeyIdea>
+
+## The CIA triad: what security is actually for
+
+Professionals organise security goals into three properties, often called the CIA triad. Confidentiality means information is visible only to those authorised to see it: your medical record, your bank balance, a company's unreleased designs. Integrity means information has not been altered without permission, whether by an attacker changing a payment amount or by a fault corrupting a database. Availability means authorised users can actually reach the system when they need it; a hospital whose records are locked by ransomware has an availability failure even if nothing was stolen.
+
+The triad is useful because real decisions trade these properties against each other. Encrypting backups protects confidentiality but can hurt availability if the keys are lost. Locking an account after a few failed logins protects confidentiality but lets an attacker deliberately lock out the legitimate owner. Naming which property a measure serves, and which it strains, turns vague arguments about being more secure into concrete engineering discussions.
+
+Two further ideas complete the picture. Authentication asks who you are; authorisation asks what you are allowed to do. A system might authenticate a junior employee correctly and still rightly refuse to let them approve payments. And accountability means actions can be traced to an actor through logs, so that misuse can be detected and investigated. Many breaches are discovered not by preventing the intrusion but by noticing, in the logs, behaviour that makes no sense.
+
+<StatRow stats={[{value:'1977',label:'The RSA public-key cryptosystem is published'},{value:'1994',label:'Netscape introduces SSL, the ancestor of TLS'},{value:'2001',label:'AES is adopted as a United States federal standard'},{value:'2018',label:'TLS 1.3 is published as RFC 8446'}]} />
+
+## Passwords: a weak idea we still depend on
+
+The password is the oldest authentication method on the internet and, in many ways, the worst: a secret that must be memorable enough for a human to recall and random enough for a machine to be unable to guess. Those two requirements pull in opposite directions, so people reuse passwords across sites, choose predictable ones, and write them on sticky notes. Attackers know all of this. When a site leaks its password database — and sites leak regularly — criminals take the stolen email and password pairs and try them everywhere else, a technique called credential stuffing. One breached forum account becomes a breached bank account because the password was the same.
+
+Length beats complexity. A long passphrase made of several unrelated words is both easier to remember and harder to guess than a short string of symbols, because each additional character multiplies the number of possibilities an attacker must search. Modern guidance from bodies such as the National Institute of Standards and Technology reflects this: favour length, screen new passwords against lists of known breached passwords, and stop forcing pointless periodic changes that only push people toward predictable variations.
+
+The single most effective upgrade is to stop memorising passwords at all. A password manager generates a unique, random password for every site and stores them in an encrypted vault unlocked by one strong passphrase. Uniqueness is the point: a leak at one site then compromises exactly one account. For people who cannot use a manager everywhere, the priority order is still clear — unique passwords for email, banking and anything that can reset other accounts, because control of the inbox usually means control of everything attached to it.
+
+<Callout title="Your email account is the master key" tone="orange">
+Password resets for banking, shopping and social media all flow through email. Protect that one account with a unique passphrase and multi-factor authentication before anything else; losing it can mean losing every account connected to it.
+</Callout>
+
+## Hashing: storing passwords without storing passwords
+
+Responsible services never store your actual password. Instead they store a hash: the output of a one-way function that turns any input into a fixed-length fingerprint. The same input always produces the same fingerprint, but the fingerprint cannot feasibly be reversed into the input. When you log in, the service hashes what you typed and compares fingerprints. If the database leaks, attackers get fingerprints, not passwords — although weak passwords can still be guessed by hashing dictionary words and comparing.
+
+That guessing is exactly why password hashing uses deliberately slow, salted functions such as bcrypt, scrypt or Argon2. A salt is a random value stored alongside each hash, so two users with the same password have different fingerprints and precomputed tables become useless. Slowness raises the cost of each guess: a delay that a legitimate user never notices becomes, across billions of guesses, a serious obstacle. Fast general-purpose hashes such as SHA-256 are excellent for checking file integrity but wrong for passwords, precisely because they are fast. Choosing the right hash for the job is a small decision that separates competent systems from breach headlines.
+
+Hashing also underpins integrity checking everywhere. Software downloads publish checksums so users can verify a file was not tampered with. Blockchains chain hashes together so altering history breaks the chain. Digital signatures hash a document and then encrypt the hash with a private key, letting anyone verify both origin and integrity. One mathematical idea, many jobs.
+
+## Encryption: symmetric, asymmetric, and why we use both
+
+Encryption scrambles information so that only a key holder can read it. In symmetric encryption, the same secret key locks and unlocks; the Advanced Encryption Standard, AES, is the workhorse, fast enough to encrypt whole disks and video streams. The problem is distribution: both parties need the key, and sending it safely requires an already-secure channel. It is the classic dilemma of needing a locked box to send the key to the locked box.
+
+Asymmetric, or public-key, cryptography solves distribution elegantly. Each party has a key pair: a public key that can be shared with the world and a private key kept secret. Anyone can encrypt a message to your public key, but only your private key can decrypt it. Run the process in reverse and you get digital signatures: sign with the private key, and anyone with the public key can verify the signature could only have come from you. RSA, published in 1977, was the famous early system; elliptic-curve methods now provide similar strength with smaller keys and are widely used in modern protocols.
+
+In practice, real systems combine both. Public-key methods, which are comparatively slow, are used to authenticate the parties and agree on a fresh symmetric session key; symmetric encryption then carries the actual conversation at speed. This hybrid pattern appears in web browsing, messaging apps, secure email and virtual private networks. Understanding it explains a lot: when a browser shows a padlock, it means an asymmetric handshake established trust and symmetric keys, and everything after that is fast encrypted traffic.
+
+<CompareTable head={['Property','Symmetric encryption','Asymmetric encryption']} rows={[['Keys','One shared secret key','A public and private key pair'],['Speed','Fast, suited to bulk data','Slower, suited to keys and signatures'],['Main problem','Sharing the key safely','Proving the public key is genuine'],['Examples','AES, ChaCha20','RSA, elliptic-curve cryptography'],['Typical role','Encrypting the actual content','Key exchange and digital signatures']]} />
+
+## TLS: how a browser knows it is talking to your bank
+
+When you visit a website over HTTPS, the Transport Layer Security protocol runs a handshake before any page content moves. The server presents a certificate: a digital document, signed by a certificate authority that browsers trust, binding a domain name to a public key. The browser checks the signature, checks that the name matches the site it asked for, and checks that the certificate has not expired. Then the two sides agree on session keys — modern TLS uses ephemeral key exchange, so even if the server's long-term key leaks later, past conversations stay secret. This property, forward secrecy, is a quiet triumph of protocol design.
+
+TLS therefore provides all three triad properties for data in transit: confidentiality through encryption, integrity through authenticated encryption that detects tampering, and authentication of the server through certificates. What it does not do is guarantee that the site itself is honest. A phishing page can have a perfectly valid certificate; the padlock means the connection to that site is private, not that the site deserves your password. Teaching that distinction — private connection, not trustworthy destination — prevents a great deal of misplaced confidence.
+
+Certificates expire, and expired certificates are a mundane but common cause of outages and warnings users learn to click through. Organisations automate renewal, monitor expiry, and increasingly pin down which authorities may issue certificates for their domains. Security failures are often boring operational failures wearing dramatic clothes.
+
+## Phishing and social engineering: attacking the human
+
+Most successful attacks do not break cryptography; they bypass it by persuading a person to open the door. Phishing messages imitate banks, delivery companies, employers and government agencies, creating urgency — an account about to close, a parcel about to be returned, a payment about to fail — so the victim acts before thinking. Spear phishing tailors the lure to a specific person using details gathered from social media. Business email compromise impersonates an executive to trick finance staff into wiring money, a fraud that has cost organisations around the world very large sums without a single line of malware.
+
+The defences are partly technical and partly cultural. Email authentication standards such as SPF, DKIM and DMARC make it harder to forge a sender's domain. Browsers and mail providers flag known malicious sites. But the strongest control is a workplace where verifying an unusual request through a separate channel is normal and praised, not treated as insubordination. A finance officer in Dublin who phones the supposed chief executive to confirm a transfer is practising security as effectively as any firewall.
+
+<PullQuote cite="Bruce Schneier, security technologist">
+Security is a process, not a product.
+</PullQuote>
+
+That sentence, decades old, remains the best summary of the field. Products help, but attackers adapt, software changes, staff come and go. Security that is bought once and forgotten decays; security that is practised continuously has a chance.
+
+## Multi-factor authentication: something you know, have, or are
+
+Multi-factor authentication requires proof from more than one category: something you know, such as a password; something you have, such as a phone or hardware key; something you are, such as a fingerprint. A stolen password alone then fails to open the account, which neutralises credential stuffing and most phishing of passwords.
+
+Not all second factors are equal. Codes sent by text message can be intercepted through SIM-swap fraud, where an attacker persuades a carrier to move the victim's number. Authenticator apps generating time-based codes are stronger and work offline. Hardware security keys and passkeys, built on the FIDO standards, are stronger still: they are bound to the genuine website, so a lookalike phishing page simply cannot extract a usable response. Passkeys are now supported by major platforms and are gradually replacing passwords altogether, removing the shared secret that phishing depends on. The direction of travel is clear — away from secrets humans must remember and type, toward cryptographic proof devices provide automatically.
+
+<StepList steps={[{title:'Use a password manager',body:'Generate a unique, long password for every account so one leak cannot cascade into many.'},{title:'Turn on multi-factor authentication',body:'Prefer passkeys or an authenticator app, starting with email, banking and work accounts.'},{title:'Update software promptly',body:'Most exploited flaws are already known and already fixed; patching closes the door attackers actually use.'},{title:'Back up, and test the backups',body:'Keep copies offline or immutable so ransomware cannot encrypt them too, and verify restoration works.'},{title:'Slow down for urgent requests',body:'Verify surprising payment or credential requests through a separate channel before acting.'}]} />
+
+## Common attacks, in plain language
+
+Malware is the umbrella term for malicious software: viruses that attach to files, worms that spread by themselves across networks, trojans that pretend to be useful, spyware that watches, and ransomware that encrypts data and demands payment. Ransomware in particular has industrialised; criminal groups run it as a service, renting tools to affiliates, and increasingly steal data first so they can threaten publication even if the victim restores from backup. Hospitals, schools and city governments have all been hit, precisely because downtime hurts them most.
+
+Other attacks exploit the software itself. Injection flaws let attacker input be treated as commands by a database. Cross-site scripting smuggles scripts into pages other users trust. Denial-of-service attacks flood a service with traffic so legitimate users cannot reach it, an availability attack sometimes used as extortion or distraction. Man-in-the-middle attacks position the attacker between two parties; TLS exists largely to defeat them. Supply-chain attacks compromise a trusted software update or library, reaching many victims at once through a channel they rightly trusted — among the hardest attacks to prevent, and a reason large organisations now inventory their software components the way manufacturers inventory parts.
+
+Insider threats deserve mention without paranoia. Most insiders are careless rather than malicious: the misaddressed email, the spreadsheet uploaded to a personal drive, the former employee whose access was never revoked. Least-privilege access — giving each person and program only the permissions their job requires — limits the damage from both malice and mistakes, and prompt deprovisioning when people leave is basic hygiene that audits routinely find missing.
+
+## Defence in depth: layers, detection and recovery
+
+Defence in depth means arranging independent layers so that no single failure is fatal. A typical organisation combines network segmentation, so a compromised laptop cannot reach the payment database; endpoint protection on each device; email filtering; multi-factor authentication; patching; logging and monitoring; and backups that ransomware cannot touch. The castle metaphor is overused but apt: moat, walls, gate, guards and a keep, each assuming the previous might fall.
+
+Detection matters because prevention sometimes fails. Centralised logs, alerts on impossible travel — a login in one country minutes after a login in another — and staff who know how to report something odd all shorten the time between intrusion and response. That interval, often called dwell time, is where damage grows: the longer attackers sit unnoticed, the more they steal and the deeper they entrench. Recovery matters just as much. An incident response plan written calmly in advance, with named decision-makers and tested backups, turns a crisis into an expensive bad week rather than an existential event. Organisations that rehearse, including with tabletop exercises, consistently fare better than those improvising under pressure.
+
+<Callout title="The boring controls do most of the work" tone="green">
+Patching, unique passwords, multi-factor authentication, least-privilege access and tested backups prevent or blunt the majority of real-world attacks. Exotic tools have their place, but they cannot compensate for missing basics.
+</Callout>
+
+## A sensible posture for individuals and small teams
+
+For an individual, the checklist is short enough to finish in an afternoon: a password manager with unique passwords, multi-factor authentication everywhere it is offered, automatic updates on phone and computer, backups of anything irreplaceable, and a habit of pausing at urgent messages. For a small business, add an inventory of systems and accounts, remove access promptly when people leave, segment guest Wi-Fi from business systems, and decide in advance who calls whom if something goes wrong on a Sunday night.
+
+Cybersecurity can sound like a counsel of fear, but its real message is more hopeful. The mathematics of encryption is strong and freely available. The protocols are mature. The attacks that succeed usually exploit neglected basics or rushed humans, both of which are fixable. Security is not a product to buy or a state to reach; it is a set of habits, layered sensibly, practised continuously, by organisations in every country that have decided their users' trust is worth the effort.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Password Strength Checker](https://meridianparagon.com/password-strength-checker) — test how guessable a sample password is, safely.
+- [Password Generator](https://meridianparagon.com/password-generator) — generate a strong random password.
+- [SHA Hash Generator](https://meridianparagon.com/sha-hash-generator) — see hashing turn text into a fixed fingerprint.
+- [SSL Checker](https://meridianparagon.com/ssl-checker) — inspect a website's TLS certificate.
+- [Bcrypt Generator](https://meridianparagon.com/bcrypt-generator) — hash a password the slow, deliberate way storage requires.
+</ToolBox>
+
+## Sources and further reading
+
+- National Institute of Standards and Technology, NIST Cybersecurity Framework and SP 800-63 Digital Identity Guidelines.
+- Internet Engineering Task Force, RFC 8446, The Transport Layer Security Protocol Version 1.3.
+- Bruce Schneier, Secrets and Lies: Digital Security in a Networked World, Wiley.
+- Ross Anderson, Security Engineering, third edition, Wiley, freely available online.
+- United Kingdom National Cyber Security Centre, guidance for individuals and organisations.
+- Cybersecurity and Infrastructure Security Agency, United States, Shields Up and known exploited vulnerabilities catalogue.
+- OWASP Foundation, OWASP Top 10 web application security risks.
+- FIDO Alliance, passkeys and WebAuthn documentation.

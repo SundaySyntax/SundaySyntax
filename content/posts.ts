@@ -1,0 +1,141 @@
+import HowComputersStoreData from './posts/how-computers-store-data.mdx';
+import HowAlgorithmsWork from './posts/how-algorithms-work.mdx';
+import DataStructuresExplained from './posts/data-structures-explained.mdx';
+import HowOperatingSystemsWork from './posts/how-operating-systems-work.mdx';
+import HowTheInternetWorks from './posts/how-the-internet-works.mdx';
+import HowDatabasesWork from './posts/how-databases-work.mdx';
+import HowCompilersWork from './posts/how-compilers-work.mdx';
+import MemoryAndCacheExplained from './posts/memory-and-cache-explained.mdx';
+import HowMachineLearningWorks from './posts/how-machine-learning-works.mdx';
+import CybersecurityFundamentals from './posts/cybersecurity-fundamentals.mdx';
+import HowSearchEnginesWork from './posts/how-search-engines-work.mdx';
+import DistributedSystemsExplained from './posts/distributed-systems-explained.mdx';
+
+export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
+
+export type Post = {
+  slug: string;
+  title: string;
+  description: string;
+  category: Category;
+  date: string;
+  updated?: string;
+  tags: string[];
+  readTime: number;
+  author: string;
+  authorInitials: string;
+  image: string;
+  featured?: boolean;
+  popular: number;
+  Content: React.ComponentType;
+};
+
+export const posts: Post[] = [
+  {
+    slug: 'how-computers-store-data',
+    tags: ['binary', 'encoding', 'unicode', 'compression'],
+    title: 'How Computers Store Data: From Bits to Everything You See',
+    description: 'Every photo, song and message becomes numbers. A deep, friendly tour of bits, bytes, encoding, compression and error correction.',
+    category: 'Foundations', date: '2026-12-27', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-computers-store-data.jpg', featured: true, popular: 100, Content: HowComputersStoreData,
+  },
+  {
+    slug: 'how-algorithms-work',
+    tags: ['algorithms', 'big-o', 'sorting', 'recursion'],
+    title: 'How Algorithms Work: Recipes, Big O and the Art of Efficiency',
+    description: 'What an algorithm really is, why some finish instantly and others never could, and how searching, sorting and dynamic programming think.',
+    category: 'Algorithms', date: '2026-12-24', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-algorithms-work.jpg', popular: 96, Content: HowAlgorithmsWork,
+  },
+  {
+    slug: 'data-structures-explained',
+    tags: ['data structures', 'hash tables', 'trees', 'graphs'],
+    title: 'Data Structures Explained: Arrays, Hash Tables, Trees and Graphs',
+    description: 'The right structure makes hard problems easy. A complete guide to choosing how your program remembers the world.',
+    category: 'Algorithms', date: '2026-12-21', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/data-structures-explained.jpg', popular: 94, Content: DataStructuresExplained,
+  },
+  {
+    slug: 'how-operating-systems-work',
+    tags: ['operating systems', 'kernel', 'processes', 'memory'],
+    title: 'How Operating Systems Work: The Invisible Manager of Every Computer',
+    description: 'Processes, scheduling, virtual memory and file systems — the deep story of the software that runs all other software.',
+    category: 'Systems', date: '2026-12-18', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-operating-systems-work.jpg', popular: 92, Content: HowOperatingSystemsWork,
+  },
+  {
+    slug: 'how-the-internet-works',
+    tags: ['internet', 'dns', 'tcp', 'networking'],
+    title: 'How the Internet Works: Packets, DNS and the Journey of a Web Page',
+    description: 'From typing an address to seeing a page: packets, IP, TCP, DNS, HTTPS and routing, explained step by step.',
+    category: 'Internet', date: '2026-12-15', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-the-internet-works.jpg', popular: 98, Content: HowTheInternetWorks,
+  },
+  {
+    slug: 'how-databases-work',
+    tags: ['databases', 'sql', 'indexes', 'transactions'],
+    title: 'How Databases Work: Tables, Indexes, Transactions and Scale',
+    description: 'Why databases are not just spreadsheets: relations, SQL, B-tree indexes, ACID transactions and replication.',
+    category: 'Data & AI', date: '2026-12-12', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-databases-work.jpg', popular: 90, Content: HowDatabasesWork,
+  },
+  {
+    slug: 'how-compilers-work',
+    tags: ['compilers', 'parsing', 'llvm', 'programming languages'],
+    title: 'How Compilers Work: Turning Human Code into Machine Action',
+    description: 'Lexing, parsing, optimisation and code generation — how the words programmers write become instructions silicon obeys.',
+    category: 'Systems', date: '2026-12-09', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-compilers-work.jpg', popular: 88, Content: HowCompilersWork,
+  },
+  {
+    slug: 'memory-and-cache-explained',
+    tags: ['memory', 'cache', 'cpu', 'performance'],
+    title: 'Memory and Cache Explained: Why Your Computer Forgets on Purpose',
+    description: 'RAM, L1/L2/L3 cache, locality and virtual memory — the hierarchy that decides how fast everything feels.',
+    category: 'Systems', date: '2026-12-06', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/memory-and-cache-explained.jpg', popular: 86, Content: MemoryAndCacheExplained,
+  },
+  {
+    slug: 'how-machine-learning-works',
+    tags: ['machine learning', 'neural networks', 'ai', 'transformers'],
+    title: 'How Machine Learning Works: Data, Training and Neural Networks',
+    description: 'A deep but clear explanation of learning from data, neural networks, transformers, and what these systems cannot do.',
+    category: 'Data & AI', date: '2026-12-03', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-machine-learning-works.jpg', popular: 99, Content: HowMachineLearningWorks,
+  },
+  {
+    slug: 'cybersecurity-fundamentals',
+    tags: ['cybersecurity', 'encryption', 'passwords', 'tls'],
+    title: 'Cybersecurity Fundamentals: Encryption, Passwords and Defence in Depth',
+    description: 'The CIA triad, hashing, TLS, phishing and multi-factor authentication — how digital defence actually works.',
+    category: 'Security', date: '2026-11-30', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/cybersecurity-fundamentals.jpg', popular: 95, Content: CybersecurityFundamentals,
+  },
+  {
+    slug: 'how-search-engines-work',
+    tags: ['search engines', 'indexing', 'pagerank', 'seo'],
+    title: 'How Search Engines Work: Crawling, Indexing and Ranking the Web',
+    description: 'Inverted indexes, PageRank, query understanding and spam — the machinery behind the search box.',
+    category: 'Internet', date: '2026-11-27', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-search-engines-work.jpg', popular: 89, Content: HowSearchEnginesWork,
+  },
+  {
+    slug: 'distributed-systems-explained',
+    tags: ['distributed systems', 'cap theorem', 'consensus', 'replication'],
+    title: 'Distributed Systems Explained: Consensus, Consistency and Failure',
+    description: 'CAP theorem, replication, Raft and queues — how many unreliable machines act like one reliable system.',
+    category: 'Systems', date: '2026-11-24', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/distributed-systems-explained.jpg', popular: 87, Content: DistributedSystemsExplained,
+  },
+];
+
+export function getPost(slug: string) {
+  return posts.find((post) => post.slug === slug);
+}
+
+export function getRelatedPosts(current: Post, limit = 3) {
+  return posts
+    .filter((post) => post.slug !== current.slug)
+    .sort((a, b) => Number(b.category === current.category) - Number(a.category === current.category) || b.popular - a.popular)
+    .slice(0, limit);
+}

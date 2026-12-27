@@ -1,0 +1,115 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Computers Store Data: From a Single Bit to a Whole Library
+
+A photograph of a grandmother in Dhaka, a train timetable in Zurich, a song recorded in Lagos, a medical scan in Toronto, and the balance in a bank account in São Paulo have almost nothing in common on the surface. Inside a computer, however, they are all made of the same substance. They are patterns. More precisely, they are long sequences of two symbols, conventionally written as 0 and 1, arranged according to rules that software knows how to interpret.
+
+That sentence contains the central secret of computing. A computer does not store a photograph in the way a drawer stores a printed picture, and it does not store a number in the way a notebook stores handwriting. It stores a physical state — a voltage that is high or low, a region of a disk that is magnetised one way or another, a cell in flash memory that holds more or less electric charge — and everyone, from the chip designer to the application programmer, agrees to read that state as a bit. Everything else is layers of agreement built on top of that foundation.
+
+Understanding those layers is not merely a matter of curiosity. It explains why a text file written in Bengali can be larger than the same message written in English, why adding 0.1 and 0.2 in many programming languages does not give exactly 0.3, why a compressed archive can sometimes be larger than the original, and why a scratched disc or a noisy radio link can still deliver perfect data. This article follows the journey from one bit to the files on your phone, and shows how each layer solves a problem created by the layer beneath it.
+
+<KeyIdea>A computer stores patterns, not meanings. Meaning comes from the rules — the encoding, format, or program — used to interpret a pattern of bits.</KeyIdea>
+
+## Bits: the smallest possible answer
+
+A bit, short for binary digit, is a unit of information that can take one of two values. The word was popularised in the late 1940s, around the time Claude Shannon published the work that founded information theory, and it has remained the atom of computing ever since. Two values may sound miserly, but the choice is deliberate. Physical devices are most reliable when they only have to distinguish between two clearly separated states: current flowing or not flowing, a switch open or closed, a voltage near one level or near another. Asking hardware to distinguish ten voltage levels, as a decimal machine might, leaves far less room for noise, heat, and manufacturing variation. Binary is not elegant mathematics imposed on engineering; it is engineering that happens to align beautifully with mathematics.
+
+One bit can answer one yes-or-no question. Is the light on? Is this pixel dark? Did the coin land heads? Two bits can distinguish four possibilities, three bits eight, and in general a sequence of n bits can distinguish two raised to the power n possibilities. This exponential growth is the engine of everything that follows. Ten bits give 1,024 possibilities, twenty bits give a little over a million, and thirty bits give a little over a billion. Small increases in length buy enormous increases in expressive power, which is why a handful of extra bits can transform the quality of a recording or the size of an address space.
+
+<StatRow stats={[{value:"2",label:"possible values in one bit"},{value:"8",label:"bits in a standard byte"},{value:"256",label:"possible values in one byte"},{value:"1024",label:"bytes in one kibibyte"}]} />
+
+## Bytes, binary counting, and why programmers love hexadecimal
+
+Bits rarely travel alone. They are grouped into bytes, and since the 1960s the byte has standardised at eight bits. Eight bits give 256 possible patterns, enough to represent a modest alphabet, a shade of grey, or a number from 0 to 255. Larger quantities are built from several bytes, and the familiar prefixes describe scale. In everyday marketing, a kilobyte often means 1,000 bytes, following the decimal prefixes of the metric system. In many technical contexts, 1,024 bytes is called a kibibyte, precisely because 1,024 is two to the tenth power and arises naturally in binary addressing. The distinction sounds pedantic until a storage device advertised with decimal units appears smaller when an operating system reports it in binary units. Nothing has been lost; the ruler has changed.
+
+Counting in binary follows the same positional logic as decimal counting, with a different base. In decimal, each position is worth ten times the one to its right, and we use ten symbols. In binary, each position is worth twice the one to its right, and we use two symbols. The binary number 1011 means one eight, no fours, one two, and one one, which totals eleven in decimal. Once this clicks, much of computing becomes less mysterious. A permission setting, a network mask, and a colour value are all, at bottom, choices about which positions are switched on.
+
+<StepList steps={[{title:"Write the place values",body:"For an eight-bit byte, the positions from left to right are worth 128, 64, 32, 16, 8, 4, 2, and 1."},{title:"Add the switched-on positions",body:"The pattern 01000001 has the 64 position and the 1 position switched on, giving 65 in decimal."},{title:"Check against a known code",body:"In ASCII, 65 is the code for the capital letter A, so one byte can carry that letter."},{title:"Group for readability",body:"Four bits make one hexadecimal digit, so a byte is exactly two hexadecimal digits."}]} />
+
+Hexadecimal, base sixteen, exists because binary is painful for humans to read. Each hexadecimal digit corresponds to exactly four bits, using 0 to 9 and then A to F for ten to fifteen, so a byte is exactly two hexadecimal digits. A web colour, for example, is three bytes written in hexadecimal for red, green, and blue. It is not different data, only a compact way of writing the same bits.
+
+## Storing numbers: integers are exact, fractions are a bargain
+
+Numbers look simple until you ask a finite pattern of bits to represent an infinite mathematical world. Computers solve the problem in two main ways, and the difference between them causes real bugs in real systems.
+
+Integers — whole numbers — are stored exactly, within a range. An unsigned eight-bit integer holds values from 0 to 255. Signed integers, which must also represent negatives, almost universally use a scheme called two's complement. Its cleverness is that ordinary binary addition works correctly for both positive and negative values, so the hardware needs only one adder. The price is a fixed range: exceed it and the value wraps around, a behaviour called overflow. A sixteen-bit unsigned counter that reaches its maximum and is incremented returns to zero. Systems that ignore this have produced famous failures, from counters that rolled over to dates that could not be represented. The lesson is general: every representation has edges, and good engineering means knowing where they are.
+
+Fractions are harder. Most real numbers cannot be written exactly in a finite number of bits, just as one third cannot be written exactly in a finite number of decimal digits. The dominant solution is floating-point arithmetic, standardised internationally as IEEE 754. A floating-point number is stored in three parts: a sign, an exponent that sets the scale, and a fraction, often called the mantissa or significand, that carries the significant digits. It is scientific notation translated into binary. This gives an enormous range — from quantities far smaller than an atom to quantities far larger than the observable universe in terms of scale — but limited precision. Neighbouring representable numbers are spaced further apart as numbers grow, so a large floating-point value cannot record small changes.
+
+<Callout title="Why 0.1 plus 0.2 surprises people" tone="orange">The decimal fraction 0.1 has no exact finite binary expansion, in the same way that one third has no exact finite decimal expansion. The computer stores the nearest representable value. Adding two such approximations can produce a result that prints as 0.30000000000000004. The machine is not broken; it is honouring a bargain between range and precision. Money, where exact decimal fractions matter, is usually stored as integer minor units or with decimal arithmetic instead.</Callout>
+
+This bargain is a recurring theme. Representation is always a negotiation between fidelity, range, size, and speed. Floating point is superb for physics, graphics, and machine learning, where tiny relative errors are irrelevant. It is a poor choice for a ledger, where a fraction of a cent must never appear or vanish. Choosing how to store a number is therefore not a clerical detail. It is a statement about what kinds of error a system can tolerate.
+
+## Storing text: from ASCII to a planet of scripts
+
+Text seems like the easiest thing to store. Assign each character a number, store the numbers, and reverse the process to read. The difficulty is agreeing on the assignment, and doing so for every writing system humans use.
+
+The early standard that shaped computing was ASCII, the American Standard Code for Information Interchange, published in the 1960s. It used seven bits to encode 128 characters: English letters, digits, punctuation, and control codes. For a teletype in the United States it was sufficient. For the rest of the world it was not. It had no accented letters for French or Vietnamese, no Arabic script, no Devanagari, no Bengali, no Chinese characters, no emoji. For decades, different regions patched the gap with incompatible eight-bit extensions, so a file written on one machine could turn into nonsense on another. Anyone who has seen garbled text where accented letters should be has met the legacy of that era.
+
+Unicode was created to end the fragmentation. Its ambition is to assign a unique code point — a number — to every character in every script, past and present, together with symbols and emoji. The standard now covers well over a hundred thousand characters, and it is maintained by the Unicode Consortium with contributions from governments, companies, and scholars around the world. Crucially, Unicode defines the numbering; separate encoding forms define how those numbers become bytes. The most successful of these on the web is UTF-8.
+
+UTF-8 is a variable-length encoding with a beautiful property: plain ASCII text is already valid UTF-8, byte for byte. Characters beyond ASCII take two, three, or four bytes, with leading bits in each byte signalling how long the sequence is and whether a byte begins or continues a character. English text stays compact, Bengali and Arabic characters typically take three bytes each in UTF-8, and the system remains robust because a reader who loses synchronisation can find the next character boundary. This is why a message can move between a phone in Dhaka, a server in Frankfurt, and a browser in Buenos Aires and arrive intact, provided every step honours the encoding. When a step guesses wrong, the result is mojibake, the familiar scrambled text that signals an encoding mismatch rather than lost data.
+
+<PullQuote cite="The Unicode Consortium, on the purpose of the standard">Unicode provides a unique number for every character, no matter what the platform, no matter what the program, no matter what the language.</PullQuote>
+
+## Images, sound, and video: sampling the continuous world
+
+A photograph and a song begin as continuous phenomena — light varying smoothly across a scene, air pressure varying smoothly over time. Storing them means sampling: measuring at discrete points and recording the measurements as numbers. Every media format is a decision about how finely to sample and how much detail to keep.
+
+A digital image is a grid of pixels, each pixel storing colour values. In a common arrangement, each pixel uses one byte for red, one for green, and one for blue, giving 256 levels per channel and, in combination, more than sixteen million possible colours. Resolution describes how many pixels the grid contains; colour depth describes how many bits each pixel uses. A larger grid captures finer spatial detail, and deeper colour captures smoother gradients. Both increase file size in direct proportion, which is why an uncompressed high-resolution image can occupy many megabytes. The eye, however, is not equally sensitive to all detail. It notices brightness changes more than colour changes, and it is forgiving in busy textures. Image compression exploits those facts, a point we return to shortly.
+
+Sound is sampled over time. Compact discs, standardised in the early 1980s, sample audio 44,100 times per second per channel with sixteen bits per sample, a rate chosen to capture frequencies up to the limit of human hearing with room for filtering. Each sample is simply a number representing the amplitude of the waveform at that instant. Played back in sequence through a converter, the numbers become a smooth electrical signal again. Increase the sample rate or the bit depth and the recording can represent more detail, at the cost of more data. The mathematics behind this, the sampling theorem associated with Harry Nyquist and Claude Shannon, says that a signal can be reconstructed faithfully if it is sampled at more than twice its highest frequency. It is one of the deep results that makes digital media possible at all.
+
+## Compression: removing redundancy, choosing what to lose
+
+Compression is often described as making files smaller, but the deeper description is removing redundancy. Most real data contains patterns: repeated words in a document, large areas of similar colour in an image, silence between phrases in a recording. A compressor finds a shorter description of those patterns, and a decompressor reconstructs the original, or something close enough.
+
+Lossless compression guarantees exact reconstruction. It is used for text, program code, spreadsheets, and archive formats such as ZIP, whose underlying DEFLATE algorithm combines a dictionary method, which replaces repeated sequences with references to earlier occurrences, with Huffman coding, which assigns shorter codes to more frequent symbols. The fundamental limit here was described by Shannon: data cannot be compressed below its entropy, the measure of its genuine unpredictability. Truly random data does not compress at all, and trying to compress an already compressed file often makes it slightly larger because of added bookkeeping. That is not a defect. It is information theory asserting itself.
+
+Lossy compression accepts approximation in exchange for much smaller files. JPEG images discard fine detail the eye is unlikely to miss, working in frequency space and quantising the components coarsely where sensitivity is low. MP3 and its successors discard sounds masked by louder neighbouring sounds, a phenomenon studied in psychoacoustics. Modern video codecs go further, modelling motion and predicting blocks of pixels. The art is to lose what perception will not notice and keep what it will. A holiday photograph and a medical image make opposite choices here, and rightly so: the cost of an invisible artefact differs from the cost of a missed diagnosis.
+
+<CompareTable head={["Approach","Reconstruction","Typical uses","Main risk"]} rows={[["Lossless","Bit-for-bit identical to the original","Text, code, archives, some medical and scientific data","Limited size reduction on already dense data"],["Lossy","Approximate, tuned for human perception","Photographs, music, streaming video, voice calls","Artefacts accumulate if re-encoded repeatedly"],["No compression","Original samples stored directly","Studio audio, raw camera files, intermediate editing","Very large files and high bandwidth demand"]]} />
+
+## Error detection and correction: storing data in an imperfect world
+
+Physical storage is imperfect. Cosmic rays flip bits in memory. Radio interference corrupts transmissions. A fingerprint or scratch obscures part of a disc. If every flip were fatal, computing would be far more fragile than it is. The answer is redundancy, added deliberately and mathematically.
+
+The simplest scheme is a parity bit: an extra bit chosen so that the total number of ones in a group is even, or odd. If a single bit flips, the parity check fails and the error is detected, though not located. Checksums and cyclic redundancy checks extend the idea, computing a compact fingerprint of a block of data so that accidental changes are overwhelmingly likely to be caught. These methods detect; they do not repair.
+
+Repair requires stronger mathematics. Error-correcting codes, whose foundations were laid by Richard Hamming at Bell Labs around 1950 after he grew frustrated with machines that halted on errors over weekends, add enough structured redundancy that the original data can be recovered even when some bits are wrong. The same family of ideas, greatly extended, protects data on discs, in memory modules with error correction, in QR codes that remain readable when partly damaged, and in communications with spacecraft, where a signal from deep space arrives vanishingly weak and must still be decoded correctly. The Voyager probes, launched in the 1970s and now in interstellar space, communicate across billions of kilometres using coding techniques descended from this work. Few ideas in computing have travelled further.
+
+<Callout title="Redundancy is not waste" tone="green">Compression removes redundancy that carries no new information. Error correction adds redundancy that carries protection. A well-designed system does both, in the right places and in the right amounts: compress first to remove predictability, then add coding so that what remains can survive a hostile channel.</Callout>
+
+Notice the tension. Compression pushes data toward its unpredictable core, which means every remaining bit matters and a single error can damage a large region after decompression. Error correction pushes in the opposite direction, spreading information so that damage can be absorbed. Real systems balance the two, and the balance depends on the medium. A file on a reliable local drive needs little protection. A broadcast to millions of receivers, or a message to a spacecraft that cannot ask for a repeat, needs a great deal.
+
+## Where the bits physically live
+
+It is easy to forget the physical layer entirely, yet it shapes what software can assume. Volatile memory, such as the RAM in a phone or laptop, holds bits as charge that must be refreshed and vanishes when power is removed; it is fast and comparatively expensive per byte. Flash memory, used in solid-state drives and memory cards, traps charge in cells that persist without power; it is slower than RAM, wears with repeated writing, and manages that wear with sophisticated controllers that spread writes evenly. Magnetic disks store bits as orientations of magnetic regions on spinning platters; they remain economical for bulk storage and are still the backbone of many data centres. Optical discs store patterns read by lasers and suit distribution and archiving.
+
+## Putting it together: reading a file end to end
+
+Consider opening a document containing a paragraph in Bengali, a photograph, and a table of numbers. The storage device returns blocks of bytes. The file system, which we explore in a companion article on operating systems, knows which blocks belong to the file and in what order. If the file is compressed, a decompressor expands it. The application then interprets the byte stream according to a format: text runs decoded as UTF-8, the image decoded from its compressed form into pixels, numbers read as integers or floating-point values. At every step, a pattern becomes meaningful only because both writer and reader honoured the same agreement. Break any agreement — mislabel the encoding, truncate the file, corrupt a header — and the same bits produce garbage or an error. The bits did not change their nature. The interpretation failed.
+
+## Conclusion: patterns all the way down
+
+How do computers store data? As two-state patterns, grouped into bytes, interpreted through layers of encoding: numbers as integers or floating-point approximations, text as code points encoded in UTF-8, images as grids of colour values, sound as sampled amplitudes, all of it compressed to remove redundancy and coded to survive error, and all of it resting on physical states that engineers coax into reliability. Each layer is a bargain, and knowing the terms of each bargain is what separates using a computer from understanding one.
+
+The next time a file refuses to open, a character renders as a box, or a sum comes out a hair away from the expected value, you will know where to look. Somewhere in the stack, an agreement was broken or a bargain reached its edge. The bits, as always, are innocent.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Binary Hex Text Converter](https://meridianparagon.com/binary-hex-text-converter) — convert between binary, hexadecimal and text, the raw encodings behind every file.
+- [Unicode ASCII Converter](https://meridianparagon.com/unicode-ascii-converter) — inspect the character codes that turn letters into numbers.
+- [Base64 Encoder](https://meridianparagon.com/base64-encoder) — see how raw bytes become printable text for transport.
+- [Number Base Converter](https://meridianparagon.com/number-base-converter) — move numbers between binary, octal, decimal and hexadecimal.
+- [Data Size Converter](https://meridianparagon.com/data-size-converter) — convert between bits, bytes, kilobytes and beyond.
+</ToolBox>
+
+## Sources and further reading
+
+- Claude E. Shannon, "A Mathematical Theory of Communication", Bell System Technical Journal, 1948.
+- David A. Patterson and John L. Hennessy, Computer Organization and Design, Morgan Kaufmann.
+- The Unicode Consortium, The Unicode Standard, including the UTF-8 encoding specification.
+- IEEE Standard for Floating-Point Arithmetic, IEEE 754.
+- Charles Petzold, Code: The Hidden Language of Computer Hardware and Software, Microsoft Press.
+- Richard W. Hamming, "Error Detecting and Error Correcting Codes", Bell System Technical Journal, 1950.

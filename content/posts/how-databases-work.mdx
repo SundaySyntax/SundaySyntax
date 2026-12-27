@@ -1,0 +1,145 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Databases Work: Tables, Indexes, Transactions, and the Art of Not Losing Data
+
+Every time a traveller in Lisbon books a train seat, a nurse in Dhaka checks a patient record, a shopkeeper in Lagos reconciles the day's sales, or a student in Toronto submits an assignment, a database is quietly answering a demanding question: how do we store information so that it can be found quickly, changed safely by many people at once, and recovered intact when a machine fails at the worst possible moment?
+
+A database is much more than a big spreadsheet or a folder of files. It is a system built around promises. It promises that a query will find the right records without reading everything. It promises that two people buying the last ticket cannot both succeed. It promises that if power fails halfway through a bank transfer, money will not vanish or duplicate. And it promises that as data grows from thousands of rows to billions, the system can be scaled without being reinvented every year.
+
+Those promises are kept by a combination of elegant mathematics, careful data structures, and hard engineering trade-offs. This article explains the core ideas: tables and relations, SQL, indexes and B-trees, transactions and ACID, normalization, the NoSQL family, and replication and scaling. You do not need to be a database administrator to benefit. Anyone who builds software, analyses data, or simply wonders why an app behaves the way it does will make better decisions with this mental model.
+
+<StatRow stats={[{value: '1970', label: 'year Edgar Codd published the relational model'}, {value: '4', label: 'properties in the ACID acronym'}, {value: 'O(log n)', label: 'typical search cost in a balanced B-tree index'}, {value: '1986', label: 'year SQL became an ANSI standard'}]} />
+
+## Why not just use files?
+
+A program can, of course, store data in files. For a personal note or a configuration setting, a file is perfect. Trouble begins when data is shared, queried in unanticipated ways, and updated concurrently. Suppose a small airline keeps bookings in one large text file. To find a passenger, the program may have to scan the whole file. If two agents edit it at the same time, one change may overwrite the other. If the computer crashes while rewriting the file, the result may be a corrupt mixture of old and new. As the file grows, every operation gets slower and riskier.
+
+A database management system, or DBMS, exists to solve exactly these problems once, well, for many applications. It provides a data model for describing information, a query language for asking questions, an engine for executing those questions efficiently, concurrency control so simultaneous users do not corrupt each other's work, and recovery mechanisms so committed changes survive crashes. Popular examples include PostgreSQL, MySQL, SQLite, Microsoft SQL Server, and Oracle Database, alongside many specialized systems we will meet later.
+
+<KeyIdea title="The central bargain">
+A database trades some simplicity and raw speed for guarantees: structured data, fast lookups through indexes, safe concurrent updates, and recovery after failure. Good database design is largely about choosing which guarantees you need and what you are willing to pay for them.
+</KeyIdea>
+
+## Tables and relations: data as disciplined sets
+
+The dominant model for half a century has been the relational model, proposed by Edgar F. Codd at IBM in 1970. Its insight was to separate the logical description of data from the physical details of storage. Programmers would describe what they wanted, using mathematics based on sets and relations, and the system would decide how to find it.
+
+In everyday language, a relation is a table. Each row, also called a tuple or record, represents one thing or one event: a customer, an order, a book, a sensor reading. Each column, or attribute, represents a property: a name, a date, a price, a status. Every column has a type, such as integer, text, date, or boolean, and the database enforces that type. A price column cannot quietly accumulate the word "free" in some rows and numbers in others unless the schema allows it.
+
+Rows are identified by a primary key, a column or combination of columns whose value is unique for every row and never empty. A customer table might use a generated customer identifier. Relationships between tables are expressed with foreign keys: an orders table contains a customer identifier that must match a row in the customers table. The database can enforce that rule, rejecting an order for a customer who does not exist, and can decide what happens when a referenced customer is deleted. These constraints are not bureaucratic decoration. They are the difference between data that merely looks plausible and data the system actively keeps coherent.
+
+Consider a public library system spanning branches in several cities. A `books` table describes titles and editions. A `copies` table describes physical items, each with a barcode and a home branch. A `members` table describes borrowers. A `loans` table connects a copy to a member with checkout and due dates. No single table tries to contain everything. The power comes from joining tables at query time to answer questions such as which copies of a title are available in a particular branch, or which members have overdue items. Because each fact is stored in one authoritative place, updating a member's email address requires changing one row, not hunting through every loan they have ever made.
+
+<Callout title="Rows are not spreadsheets" tone="green">
+In a spreadsheet, position matters and formulas live inside cells. In a relational table, row order has no inherent meaning, and values are just values. If order matters, such as the sequence of songs in a playlist, store an explicit position column and sort by it.
+</Callout>
+
+## SQL: asking what, not how
+
+SQL, originally Structured Query Language, is the standard language for relational databases. It is declarative: you describe the result you want, and the database optimizer chooses an execution plan. A simple query might read as follows.
+
+```sql
+SELECT title, author, publication_year
+FROM books
+WHERE publication_year BETWEEN 2000 AND 2100
+ORDER BY title;
+```
+
+More interesting queries join tables, filter, group, and aggregate. A library manager might ask how many loans each branch handled last month. A retailer in Bangkok might ask which products sold best in each region. A hospital analyst might count admissions by department and week, taking care to handle privacy rules outside the query itself. In each case, SQL expresses joins, grouping, and aggregation in a few lines that would require pages of hand-written loops over files.
+
+Behind the scenes, the database parses the query, checks names and permissions, and then considers many possible plans. Should it scan the whole table or use an index? In what order should tables be joined? Should intermediate results be sorted or hashed? The optimizer estimates costs using statistics about table sizes and value distributions, then picks the plan it expects to be cheapest. This is why the same query can become faster or slower as data grows: the best strategy changes, and occasionally the statistics mislead the optimizer into a poor choice. Understanding query plans is one of the most valuable skills in practical database work.
+
+SQL also defines how data is created and changed, through statements such as `INSERT`, `UPDATE`, and `DELETE`, and how structures are defined, through `CREATE TABLE` and related commands. Transactions, which we will explore shortly, group several statements into one atomic unit.
+
+## Indexes and B-trees: the catalogue that makes search fast
+
+Without an index, finding one row in a large table means scanning every row, just as finding one word in a book without an index means reading page by page. For a table with a hundred million orders, that is unacceptable for a routine lookup. An index is an auxiliary data structure that maps values to the locations of rows containing them, maintained automatically as data changes. It costs storage and makes writes a little slower, because the index must be updated too, but it can turn a full scan into a handful of targeted reads.
+
+The workhorse index structure is the B-tree, and its common variant the B-plus tree. A B-tree is a balanced tree designed for storage devices where reading a block of data is much more expensive than examining values already in memory. Each node holds many keys in sorted order and pointers to child nodes. To find a key, the database starts at the root, chooses the child whose range could contain the key, and descends. Because each node fans out to many children, the tree stays shallow even for enormous tables. A search touches only a few nodes, and the upper levels are often cached in memory.
+
+Sorted order is the B-tree's superpower. It supports equality lookups, such as finding a customer by identifier, and range queries, such as orders placed between two dates, and ordered output without a separate sort. A composite index on several columns can serve queries that filter on the first column, or the first two, in order. Choosing indexes is therefore an exercise in understanding your questions. An index that matches a frequent query is gold. A pile of unused indexes is a tax on every insert and update.
+
+Other index types serve other shapes of question. Hash indexes excel at exact matches but not ranges. Full-text indexes support searching words inside documents. Spatial indexes organize geographic points and shapes, which matters for a delivery service finding nearby drivers in Jakarta or a weather service querying rainfall over a region. Vector indexes, increasingly common in AI applications, find items whose numerical embeddings are close to a query vector. The principle is constant: pay a little on writing and storage to save a great deal on reading.
+
+<CompareTable head={['Approach', 'Finding one row', 'Range questions', 'Cost']} rows={[['Full table scan', 'Reads every row', 'Possible but slow', 'No extra storage'], ['B-tree index', 'Descends a shallow sorted tree', 'Excellent', 'Storage plus write overhead'], ['Hash index', 'Direct bucket lookup', 'Poor', 'Storage plus write overhead'], ['Full-text index', 'Finds matching terms', 'Not its purpose', 'Larger, specialized structure']]} />
+
+## Normalization: one fact, one place
+
+Database design has a classic discipline called normalization, a set of rules for structuring tables so that redundancy and update anomalies are minimized. The intuition is simple: each fact should be stored once, in the table it belongs to. If a customer's address is copied into every order row, then moving house requires updating many rows, and missing one creates contradictory data. Store the address with the customer, and orders merely reference the customer.
+
+The normal forms formalize this intuition in stages. Early forms require atomic values rather than lists crammed into one cell, and require that non-key columns depend on the whole primary key rather than part of it. Later forms remove dependencies where a column depends on another non-key column. In practice, most transactional systems aim for a well-normalized design, often described as third normal form or Boyce-Codd normal form, and then denormalize deliberately in specific places where measured performance demands it.
+
+Denormalization is not a sin; it is a trade. A reporting system may precompute daily totals so dashboards load instantly, accepting that the totals must be refreshed. A product page may store a cached average rating beside the product rather than computing it from millions of reviews on every view. The danger is accidental, unmeasured duplication that nobody maintains. Deliberate duplication with a clear owner and refresh strategy is engineering. Accidental duplication is a future inconsistency waiting for a busy Friday.
+
+<PullQuote cite="A design maxim in database practice">
+Store each fact once, and derive everything else, until measurement proves that deriving it is too expensive.
+</PullQuote>
+
+## Transactions and ACID: all or nothing, even when things fail
+
+The most important promise a database makes concerns transactions. A transaction is a sequence of operations treated as one indivisible unit. Transferring money between accounts is the textbook example. The database must subtract from one account and add to another. If it does only the first half, money disappears. If it does only the second, money is created. Neither outcome is acceptable, and a crash or power cut must not be able to produce them.
+
+The classic guarantee set is summarized by the acronym ACID.
+
+- **Atomicity** means a transaction happens completely or not at all. Partial work is rolled back.
+- **Consistency** means a transaction moves the database from one valid state to another, respecting constraints such as foreign keys and uniqueness.
+- **Isolation** means concurrent transactions do not interfere in ways that produce impossible results, as if they had run in some serial order, with the exact strength depending on the chosen isolation level.
+- **Durability** means that once a transaction is reported as committed, it survives crashes and power loss.
+
+How is durability achieved when a disk might fail mid-write? A common technique is write-ahead logging. Before modifying data pages, the database appends a description of the change to a log and ensures that log record is safely stored. After a crash, recovery replays the log to redo committed work and undo anything incomplete. The log is the database's memory of its promises, written before the promises are acted upon.
+
+Isolation is where concurrency gets subtle. If two transactions read the same seat availability and both decide to book the last seat, the system must prevent both from committing. Databases use locking, where a transaction claims rows it is modifying, and multiversion concurrency control, where readers see a consistent snapshot of data as of a point in time while writers create new versions. Snapshot reading is why a long report can run without blocking everyday updates in many modern systems. Isolation levels let applications choose between strictness and performance. The strictest, serializable, guarantees results equivalent to some one-at-a-time order. Weaker levels permit certain anomalies in exchange for speed, and choosing among them should be a conscious decision, not an accident of defaults.
+
+<StepList steps={[{title: 'Begin', body: 'The application starts a transaction and the database assigns it an identity and a view of the data.'}, {title: 'Read and write', body: 'Statements execute, locks or versions are managed, and every change is described in the write-ahead log before data pages are altered.'}, {title: 'Validate', body: 'Constraints are checked, including uniqueness, foreign keys, and application rules expressed in the schema.'}, {title: 'Commit or roll back', body: 'On commit, the log record is made durable and the changes become visible. On any failure, the transaction is rolled back as if it never happened.'}, {title: 'Recover if needed', body: 'After a crash, the database replays the log, redoing committed transactions and undoing incomplete ones, before accepting new work.'}]} />
+
+<Callout title="A transaction is a business rule" tone="orange">
+Deciding where a transaction begins and ends is deciding which operations must succeed or fail together. That is a question about your domain, whether it is ticket sales in Madrid or inventory in a warehouse in Ho Chi Minh City, and no database can guess it for you.
+</Callout>
+
+## NoSQL: different shapes for different problems
+
+In the late 2000s, a family of systems grouped under the label NoSQL became prominent, driven by web-scale workloads and data that did not fit neat tables. The label is broad and sometimes misleading, since many of these systems now support query languages reminiscent of SQL. It is better to think in terms of data models.
+
+Document databases store self-contained documents, often in a JSON-like format. A product catalogue entry with nested attributes, varying by category, fits naturally as one document. Key-value stores map a key directly to a value and are extremely fast for caching, sessions, and simple lookups. Wide-column stores organize data for very large tables with flexible columns and predictable access patterns. Graph databases store nodes and relationships as first-class citizens, making questions such as finding friends of friends, fraud rings, or shortest paths in a transport network natural to express.
+
+These systems often relax some relational guarantees to gain scale or flexibility. A document store may not join across collections efficiently, encouraging designs that embed related data together. A distributed key-value store may offer eventual consistency, where replicas converge over time rather than agreeing instantly, so a reader might briefly see a slightly stale value. For a social media like count, that is harmless. For a bank balance, it is not.
+
+The mature view is not relational versus NoSQL as a tribal contest. It is a matching exercise. Data with clear structure, complex relationships, and strict correctness requirements usually belongs in a relational database. Data that is naturally document-shaped, accessed by known keys at huge scale, or dominated by relationships may fit another model. Many real organizations use several systems together, a pattern sometimes called polyglot persistence, with each store handling the job it is best at and careful engineering keeping them in step.
+
+<KeyIdea title="Choose the model to fit the questions">
+Start from the questions your application must answer and the correctness it must guarantee. The data model, index design, and consistency level should follow from those answers, not from fashion.
+</KeyIdea>
+
+## Scaling and replication: growing without falling over
+
+Sooner or later, a successful system outgrows one machine. There are two broad directions. Vertical scaling buys a bigger machine: more memory, faster storage, more processors. It is simple and often surprisingly effective, but it has limits and a single machine remains a single point of failure. Horizontal scaling spreads work across many machines. It can grow much further, but it introduces the hard problems of distributed systems: partial failure, network delay, and disagreement between copies.
+
+Replication keeps copies of the data on multiple machines. In a common arrangement, one primary accepts writes and streams changes to replicas, which serve reads and stand ready to take over if the primary fails. Read replicas help when traffic is read-heavy, as with a news site during a major event. The catch is replication lag: a replica may be moments behind, so a user who just posted a comment might not see it if their next read lands on a lagging replica. Applications handle this with techniques such as reading your own writes from the primary for a short period.
+
+Sharding, also called partitioning, splits the data itself across machines, for example by customer identifier or by region. Each shard holds a subset, so total capacity and write throughput grow with the number of shards. The cost is complexity. Queries that span shards must be gathered and merged. Transactions across shards are difficult. Choosing a shard key badly can create hot spots, where one machine melts under traffic while others idle, a classic failure when data is partitioned by date and everyone writes to today.
+
+Distributed consistency is governed by unavoidable trade-offs, captured informally by the CAP theorem: during a network partition, a system must choose between consistency and availability. It cannot guarantee both that every read sees the latest write and that every request gets an answer, if the machines cannot talk to each other. Real systems make nuanced choices per operation. A payment system prefers to refuse rather than guess. A global content service prefers to serve slightly stale data rather than show an error page in an entire continent.
+
+## Conclusion: promises, kept by design
+
+Databases endure because they turn chaotic storage into disciplined promises. Tables and constraints keep facts coherent. SQL lets us ask rich questions without dictating the method. B-tree indexes make finding data fast at enormous scale. Normalization prevents contradictions, transactions prevent half-finished work, and replication and sharding let systems grow across machines and continents. NoSQL models widen the toolbox for data whose shape or scale strains the relational mould.
+
+When an application feels instant and trustworthy, whether it is booking a ferry in Greece, tracking parcels across Brazil, or managing medical appointments in Kenya, a database is almost certainly keeping these promises in the background. Understanding them will not just make you a better programmer. It will make you a sharper judge of every system that asks you to trust it with information that matters.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [CSV To JSON](https://meridianparagon.com/csv-to-json) — turn tabular rows into JSON for an application or document store.
+- [JSON To CSV](https://meridianparagon.com/json-to-csv) — flatten JSON documents back into rows and columns.
+- [SQL Formatter](https://meridianparagon.com/sql-formatter) — format SQL queries so their structure is easy to read.
+- [Fake Data Generator](https://meridianparagon.com/fake-data-generator) — generate realistic test rows to load into a database.
+- [Excel To CSV](https://meridianparagon.com/excel-to-csv) — convert spreadsheets into the plain tabular format databases import.
+</ToolBox>
+
+## Sources and further reading
+
+- Edgar F. Codd, A Relational Model of Data for Large Shared Data Banks, Communications of the ACM, 1970.
+- Abraham Silberschatz, Henry F. Korth, and S. Sudarshan, Database System Concepts, McGraw Hill.
+- Ramez Elmasri and Shamkant B. Navathe, Fundamentals of Database Systems, Pearson.
+- Martin Kleppmann, Designing Data-Intensive Applications, O'Reilly Media.
+- PostgreSQL Documentation, chapters on indexes, transactions, and concurrency control.
+- SQLite Documentation, including its explanations of atomic commit and write-ahead logging.

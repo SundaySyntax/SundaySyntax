@@ -1,0 +1,119 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Algorithms Work: The Recipes Behind Every Program
+
+Every time a map application in Jakarta finds a route through traffic, a bank in Frankfurt checks a payment for fraud, a farmer in Kenya receives a weather forecast, or a student in Dhaka searches a library catalogue, an algorithm is at work. The word can sound forbidding, as if it belonged only to mathematics departments and technology companies. In truth, an algorithm is a familiar thing: a precise, finite set of steps for solving a problem. A recipe is an algorithm for dinner. Long division is an algorithm for arithmetic. What makes computer algorithms special is not mystery but scale and speed. A computer will follow steps billions of times without boredom, which means a good method can solve problems that no human could finish by hand, and a bad method can waste astonishing amounts of time before anyone notices.
+
+This article explains what algorithms are, how computer scientists judge whether one is better than another, and how a small set of powerful ideas — searching, sorting, recursion, divide and conquer, greedy choice, and dynamic programming — covers a surprising share of practical computing. The goal is not to memorise code. It is to acquire the habit of asking, for any problem: what are the steps, how do they grow as the problem grows, and is there a smarter way to organise the work?
+
+<KeyIdea>An algorithm is a finite, unambiguous procedure that transforms input into output. Its quality is judged not only by correctness, but by how its use of time and memory grows as the input grows.</KeyIdea>
+
+## A short history of a long word
+
+The word algorithm comes from the name of Muhammad ibn Musa al-Khwarizmi, a ninth-century scholar in Baghdad whose work on arithmetic and algebra helped transmit Indian numerals and systematic calculation methods to the wider world. The Latinised form of his name gave us algorithm; the title of his book on algebra gave us the word algebra itself. For centuries, algorithms meant procedures carried out by people, sometimes by rooms full of human computers calculating tables for astronomy, navigation, and engineering.
+
+The modern theory arrived in the 1930s, when Alan Turing and others asked what it means, precisely, for a problem to be computable at all. Turing's abstract machine — a tape, a read-write head, and a table of rules — remains the reference model for computation. A decade later, electronic computers made algorithms practical at scale, and a new question became urgent: among the many correct procedures for a problem, which ones are feasible? That question created algorithm analysis, and its central tool is the notation we meet next.
+
+## Measuring growth: Big O notation
+
+Suppose two programs both sort a list correctly. One finishes a million items in a blink; the other would take longer than the age of the universe. Correctness alone does not distinguish them. We need a language for how resource use grows with input size, and that language is Big O notation.
+
+Big O describes an upper bound on growth, ignoring constant factors and lower-order terms. If an algorithm takes roughly n steps for n items, it is O(n), linear. If it takes roughly n squared steps, it is O(n²), quadratic. If it takes roughly the logarithm of n, it is O(log n), which grows so slowly that doubling the input adds only one extra step when the logarithm is base two. The notation deliberately discards details such as whether a machine is fast or a loop body has three operations instead of five, because as inputs grow large, the shape of growth overwhelms those details. A quadratic algorithm on a supercomputer will eventually lose to a linearithmic algorithm, O(n log n), on a modest laptop, once the input is big enough.
+
+<StatRow stats={[{value:"O(1)",label:"constant time, independent of input size"},{value:"O(log n)",label:"logarithmic, halves the problem each step"},{value:"O(n)",label:"linear, touches each item a fixed number of times"},{value:"O(n log n)",label:"typical of efficient comparison sorting"}]} />
+
+Consider searching a phone book. Reading every name from the start is linear: twice as many names, roughly twice as long. Opening the book in the middle, deciding which half contains the target, and repeating is logarithmic. For a book of a million names, linear search may check a million entries; binary search needs at most about twenty checks, because two to the twentieth power is a little over a million. That difference is not an optimisation. It is a different category of feasibility, and it is why the design of algorithms matters more than almost any other decision in software.
+
+Big O has limits worth respecting. It describes growth, not exact speed, so for small inputs a theoretically worse algorithm with tiny constants may win. It usually describes the worst case, while real workloads may be kinder. And time is not the only resource: memory use, energy, network traffic, and the cost of moving data between levels of storage can dominate in practice. Good engineers use Big O as a first filter, then measure real behaviour on real data.
+
+<Callout title="Correct is not the same as usable" tone="orange">An exponential algorithm, such as O(2ⁿ), may be perfectly correct and still useless beyond tiny inputs, because each additional item doubles the work. When a problem seems to demand exponential time, the practical responses are to find more structure in the problem, accept a good approximation, or limit the input size honestly.</Callout>
+
+## Searching: finding one thing among many
+
+Searching is the most basic algorithmic task, and it already contains the central trade-off between preparation and speed. Linear search checks items one by one. It needs no preparation, works on any order, and is entirely reasonable for small collections or one-off questions. Its weakness is obvious: on a large collection, most checks are wasted on items that could have been ruled out in bulk.
+
+Binary search rules out in bulk, but it demands that the data be sorted first. Each comparison discards half of the remaining candidates. The sorting cost is paid once and then amortised over many searches, which is a pattern that recurs throughout computing: invest in organisation, then enjoy cheap questions. A library that shelves books in order, a database that maintains an index, and a dictionary that lists words alphabetically are all the same idea in different clothing. The data structures article in this series explores the structures that make such organisation possible, from hash tables that find items in near-constant time to trees that keep data ordered while it changes.
+
+Searching also appears in disguise. Finding the shortest route through a road network is a search through possible paths. A chess program searches through possible moves. A spelling checker searches a dictionary for near matches. In each case the art lies in pruning: discarding regions of the search space that cannot contain a better answer, so that effort concentrates where it might pay off.
+
+## Sorting: putting the world in order
+
+Sorting looks mundane and is anything but. Sorted data enables binary search, makes duplicates adjacent so they can be removed, allows two collections to be merged efficiently, and underlies everything from leaderboards to the ordering of search results. Because sorting is so fundamental, it has been studied intensely, and its theory contains a beautiful result: any sorting method that works only by comparing pairs of items needs, in the worst case, on the order of n log n comparisons. No cleverness with comparisons can beat that bound in general, because there are n factorial possible orderings and each comparison yields only one bit of information. Algorithms such as merge sort and heapsort achieve the bound, which makes them optimal in that model.
+
+Simpler methods still have their place. Insertion sort, which builds a sorted list by inserting each new item into position, is quadratic in the worst case but fast on small or nearly sorted inputs and easy to implement correctly. For that reason, production sorting routines in standard libraries are often hybrids: quicksort or merge sort for the large structure, insertion sort for small subproblems. The lesson generalises. The best practical algorithm is frequently a combination, chosen with knowledge of input sizes and patterns rather than loyalty to a single method.
+
+<CompareTable head={["Method","Worst-case growth","Strengths","Weaknesses"]} rows={[["Linear search","O(n)","No preparation, works on any data","Slow on large collections"],["Binary search","O(log n)","Very fast lookups","Data must be sorted first"],["Insertion sort","O(n²)","Simple, fast on small or nearly sorted data","Too slow for large random inputs"],["Merge sort","O(n log n)","Predictable, stable, suits linked lists and external data","Needs extra memory for merging"],["Quicksort","O(n²) worst case, O(n log n) average","Fast in practice, sorts in place","Worst case must be guarded against"]]} />
+
+Sorting also illustrates that an algorithm's specification includes more than its headline task. A stable sort preserves the original order of equal items, which matters when sorting records by one field after another, such as students by name and then by class. An in-place sort uses little extra memory, which matters on constrained devices. Choosing between correct algorithms means reading the whole specification, including these quieter properties.
+
+## Recursion: solving a problem by shrinking it
+
+Recursion is the idea that a problem can be solved by solving a smaller version of itself. To compute a factorial, note that five factorial is five times four factorial, and four factorial is four times three factorial, down to a base case that is known directly. To search a folder, search each subfolder the same way. To evaluate an expression, evaluate its parts. Wherever data or a problem has a self-similar structure — trees, nested folders, grammars, fractal shapes — recursion is the natural language.
+
+Every recursive algorithm needs two ingredients: a base case that stops the descent, and a guarantee that each step moves closer to it. Without them, the program recurses until it exhausts the call stack, the memory that remembers where each nested call should return to. With them, recursion can express in a few lines what loops and manual bookkeeping would make error-prone. Compilers and interpreters themselves are built this way, because programming languages are defined recursively: an expression contains expressions, a statement contains statements.
+
+Recursion is not free. Each nested call consumes stack space, and naive recursion can repeat work catastrophically. The classic example is computing Fibonacci numbers by direct recursion, where each call spawns two more and the same values are recomputed exponentially many times. The fix — remembering results instead of recomputing them — is the seed of dynamic programming, which we reach below. Recursion is best understood as a way of structuring a solution; whether that structure is efficient depends on how the subproblems overlap.
+
+<StepList steps={[{title:"Define the problem in terms of itself",body:"State how the answer for a large input is built from answers for smaller inputs of the same kind."},{title:"Identify the base case",body:"Find the smallest input that can be answered directly, without further recursion."},{title:"Prove progress",body:"Check that every recursive call is on a strictly smaller input, so the base case is eventually reached."},{title:"Watch for repeated work",body:"If the same subproblem is solved many times, store its result and reuse it."}]} />
+
+## Divide and conquer: split, solve, combine
+
+Divide and conquer is recursion with a strategy: split the problem into independent parts, solve each part recursively, and combine the results. Merge sort splits a list in half, sorts each half, and merges the sorted halves in linear time. Binary search is the degenerate case where one half is discarded entirely. The fast Fourier transform, which underlies signal processing, medical imaging, and much of modern communications, splits a signal into even and odd samples and combines the transforms with remarkable efficiency. Karatsuba's multiplication algorithm showed, to many people's surprise in the 1960s, that multiplying large numbers could be done faster than the schoolbook method by splitting numbers and reducing the count of sub-multiplications.
+
+The power of the pattern comes from arithmetic. If a problem of size n becomes two problems of size n over two, plus linear combining work, the total is O(n log n) rather than O(n²). The recurrence — an equation describing how work grows — can be analysed with standard tools such as the master theorem, taught in every algorithms course. But the intuition matters more than the theorem: when subproblems are genuinely smaller and combining is cheap, total work falls dramatically. The same intuition guides parallel computing, where independent subproblems can be handed to different processor cores, and distributed systems, where they can be handed to different machines on different continents.
+
+## Greedy algorithms: the best step now
+
+A greedy algorithm makes the locally best choice at each step and never revisits it. Sometimes this is exactly right. To give change with the familiar coin systems of many countries, taking the largest coin that fits, repeatedly, yields the fewest coins. To schedule the maximum number of non-overlapping activities in a hall, repeatedly choosing the activity that finishes earliest is provably optimal. Huffman coding, used in compression, builds an optimal prefix code by repeatedly merging the two least frequent symbols. Dijkstra's algorithm finds shortest paths in networks with non-negative travel times by repeatedly settling the closest unsettled place — a greedy choice justified by the fact that any alternative route to that place would be longer.
+
+The danger is that greedy feels right even when it is not. With an unusual coin system, largest-first can use more coins than necessary. In route planning, always driving toward the destination can lead into a dead end that a slightly longer initial detour would have avoided. The difference between a greedy algorithm and a greedy guess is proof: a demonstration that a locally optimal choice can always be extended to a globally optimal solution, often via an exchange argument showing that any optimal solution can be transformed to include the greedy choice without getting worse. Where that proof exists, greedy algorithms are fast, simple, and elegant. Where it does not, they are heuristics — sometimes useful, never guaranteed.
+
+<PullQuote cite="Edsger W. Dijkstra, computer scientist">Simplicity is prerequisite for reliability.</PullQuote>
+
+## Dynamic programming: remembering to avoid repeating
+
+Dynamic programming solves problems whose subproblems overlap, by computing each subproblem once and storing the answer. It is recursion plus memory, organised carefully. The name is historical and slightly misleading; it has nothing to do with programming in the everyday sense, and its inventor, Richard Bellman, reportedly chose the term partly because it sounded impressive to funding committees in the 1950s.
+
+The classic illustrations are worth internalising. In the knapsack problem, a traveller with limited luggage capacity must choose items of given weights and values to maximise total value; dynamic programming builds a table of best values for every capacity and every subset of items considered so far, and the final cell holds the optimum. In sequence alignment, used to compare DNA and protein sequences in bioinformatics labs from Cambridge to Kyoto, a table records the best alignment score for prefixes of two sequences, and the optimal alignment is recovered by tracing back through the table. In computing edit distance between words — the basis of spelling correction — the same table idea counts the cheapest sequence of insertions, deletions, and substitutions.
+
+Two ingredients make dynamic programming applicable. First, optimal substructure: an optimal solution is built from optimal solutions to subproblems. Second, overlapping subproblems: the same subproblems recur many times, so storing answers saves exponential repetition. Where both hold, dynamic programming converts an infeasible brute-force search into a table-filling exercise whose size is usually the product of the relevant dimensions. Where subproblems do not overlap, divide and conquer is the right tool instead. Recognising which situation you are in is most of the skill.
+
+## Algorithms in the wild
+
+Real systems rarely run one textbook algorithm in isolation. A search engine crawls the web, indexes documents in structures designed for fast lookup, ranks results with scoring functions refined by machine learning, and serves answers from caches placed near users. A ride-hailing application matches riders and drivers, estimates arrival times over a road graph whose edge weights change with traffic, and prices trips under constraints. A hospital scheduling system, a container port in Rotterdam, and a power grid balancing supply and demand all embed optimisation algorithms inside layers of engineering concerned with reliability, fairness, and cost.
+
+This embedding raises questions that pure analysis does not answer. An algorithm that allocates resources can encode policy choices, and its outputs can affect people's access to jobs, credit, or information. Auditing such systems — asking what data they learned from, what objective they optimise, and who bears their errors — has become a serious field in its own right. The technical and social questions are not rivals. A routing algorithm that is fast but systematically underserves a neighbourhood is not a good algorithm in any complete sense, and recognising that is part of professional competence.
+
+Randomisation deserves a mention here, because it surprises newcomers. Some algorithms deliberately make random choices: quicksort with a randomly chosen pivot avoids its worst case with overwhelming probability, and probabilistic primality tests underpin the cryptography that secures online banking. Randomness, used carefully, is a resource. It can break adversarial patterns, simplify design, and yield algorithms that are almost certainly fast even when a deterministic guarantee is hard to obtain.
+
+## How to think like an algorithm designer
+
+The habits that matter are learnable. First, state the problem precisely, including input size, constraints, and what counts as a correct output. Many disputes about algorithms are really disputes about the specification. Second, look for structure: Is the data sorted or nearly sorted? Do subproblems overlap? Is there a greedy choice that can be proved safe? Does the problem split into independent halves? Third, estimate growth before writing code, and compare it against the actual input sizes expected, not imagined ones. Fourth, test on edge cases — empty inputs, single items, duplicates, extremes — because algorithms fail at boundaries more often than in the middle. Finally, measure. Analysis predicts; measurement confirms, and the gap between them is where engineering judgement lives.
+
+<Callout title="A practical rule of thumb" tone="green">If doubling the input roughly doubles the time, you likely have a linear algorithm and room to grow. If doubling the input quadruples the time, growth will punish you soon, and it is worth searching for structure that yields a better method before optimising constants.</Callout>
+
+None of this requires genius. It requires the discipline to treat a procedure as an object of study: to ask how it behaves at ten items, ten thousand, and ten million; to demand a proof or at least a convincing argument where correctness matters; and to remember that the fastest code is the code that does not need to run, because the data was organised so the answer was already close at hand.
+
+## Conclusion
+
+Algorithms are recipes with consequences. Big O notation lets us compare their growth honestly. Searching and sorting show the value of organisation. Recursion and divide and conquer show the power of self-similar structure. Greedy methods show both the elegance and the risk of local choice, and dynamic programming shows how memory can tame exponential repetition. Together these ideas explain a large share of what computers actually do all day, in every country and every industry.
+
+Learn to see them and the digital world becomes legible. Behind the map, the forecast, the recommendation, and the search result is a procedure someone designed, analysed, and argued about. You can learn to design, analyse, and argue about such procedures too. That is most of what computer science is.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Random Number Generator](https://meridianparagon.com/random-number-generator) — generate test data and explore randomness, an ingredient in many algorithms.
+- [Regex Tester](https://meridianparagon.com/regex-tester) — experiment with pattern matching, a searching problem in miniature.
+- [Average Mean Median Mode Calculator](https://meridianparagon.com/average-mean-median-mode-calculator) — compute the summary statistics algorithms often produce.
+- [Standard Deviation Calculator](https://meridianparagon.com/standard-deviation-calculator) — measure spread, the way analysis of results requires.
+- [Scientific Calculator](https://meridianparagon.com/scientific-calculator) — work through the arithmetic behind growth rates and logarithms.
+</ToolBox>
+
+## Sources and further reading
+
+- Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, and Clifford Stein, Introduction to Algorithms, MIT Press.
+- Donald E. Knuth, The Art of Computer Programming, Addison-Wesley.
+- Robert Sedgewick and Kevin Wayne, Algorithms, Addison-Wesley.
+- Alan M. Turing, "On Computable Numbers, with an Application to the Entscheidungsproblem", 1936.
+- Edsger W. Dijkstra, "A Note on Two Problems in Connexion with Graphs", Numerische Mathematik, 1959.
+- Richard Bellman, Dynamic Programming, Princeton University Press, 1957.

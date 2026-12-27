@@ -1,0 +1,108 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Operating Systems Work: The Manager Inside Every Computer
+
+When you unlock a phone in Dhaka, open a laptop in Berlin, or withdraw cash from a machine in Nairobi, an operating system is already at work before you touch anything. It decided which programs may run, how much memory each may use, how the screen and storage are shared, and whose files are whose. The operating system is the most consequential piece of software on any computer, and also the least visible when it is doing its job well. Applications get the applause; the operating system provides the stage, the lighting, the security, and the rule that no performer may set fire to the theatre.
+
+This article explains how operating systems work: the kernel at the centre, processes and threads as the units of execution, scheduling as the art of sharing the processor, virtual memory as a grand and useful illusion, file systems as the organisation of permanent storage, and permissions as the boundary between users and between programs. The examples range across the systems people actually use — Windows, macOS, Linux, Android, and iOS — because beneath their different surfaces, they solve the same problems with recognisably similar ideas.
+
+<KeyIdea>An operating system is a resource manager and a referee. It multiplexes hardware among competing programs, protects them from each other, and presents each program with a simpler, safer machine than the physical one.</KeyIdea>
+
+## Why an operating system exists at all
+
+Early computers ran one program at a time, loaded by hand, with the machine idle while operators prepared the next job. That waste was tolerable when computers were rare and slow; it became intolerable as they grew faster and more expensive to leave idle. Batch systems queued jobs automatically. Multiprogramming kept several programs in memory so that when one waited for input or output, another could use the processor. Time-sharing went further, switching rapidly between interactive users so that each felt served by a private machine. The modern operating system descends from that lineage, and its core problems have not changed: share the processor fairly and efficiently, share memory safely, share devices without chaos, and keep everything organised on storage that survives power loss.
+
+Two roles run through every design decision. As a resource manager, the operating system allocates processor time, memory, storage space, and device access among competing demands. As an extended machine, it hides ugly hardware details behind clean abstractions: a file instead of disk sectors, a process instead of raw processor state, a network socket instead of a particular network card. Programmers write to those abstractions, which is why the same application logic can run on hardware from different manufacturers and different decades.
+
+## The kernel and the boundary of privilege
+
+At the centre sits the kernel, the part of the operating system that runs with full hardware privilege and is always resident in memory. Around it, in user space, run applications and most system services, with restricted privileges. The processor itself enforces the distinction through protection rings or privilege levels: certain instructions, such as directly programming devices or changing memory mappings, are available only in kernel mode. A user program that needs such a service asks politely, through a system call — a controlled doorway into the kernel. Opening a file, creating a process, sending network data, and allocating memory all cross that doorway.
+
+This boundary is the foundation of stability and security. A crashed application cannot, in a well-built system, corrupt the kernel or another application's memory, because the hardware will not let it touch what it does not own. The kernel validates system call arguments precisely because user programs may be buggy or hostile. When people say a system is secure or unstable, they are often describing the quality of this boundary and of the code that guards it.
+
+Kernels are organised along a spectrum. Monolithic kernels, such as Linux, include file systems, networking, and device drivers inside the kernel for performance, accepting that a driver bug can crash the whole system. Microkernels keep the kernel minimal — scheduling, memory, and message passing — and run other services as separate user-space processes, gaining isolation at some performance cost; this approach appears in some embedded, automotive, and research systems, and in parts of modern phone and desktop designs. Hybrid designs mix the two. The debate is decades old and instructive: it is really about where to place trust, and what failures a system should be able to survive.
+
+<StatRow stats={[{value:"2",label:"privilege domains in the classic model: kernel and user"},{value:"1",label:"kernel coordinating all hardware access"},{value:"1000s",label:"of processes and threads a modern system may juggle"},{value:"ms",label:"the timescale on which scheduling decisions are made"}]} />
+
+## Processes: programs in motion
+
+A program is a passive thing: instructions and data stored in a file. A process is that program in execution, with its own memory space, open files, credentials, and state. The distinction matters because the same program can run as many processes at once — several browser windows, several copies of a compiler — each isolated from the others. The operating system tracks every process in a process table, recording its identity, its owner, its priority, and what it is waiting for.
+
+Processes are created by other processes. On Unix-like systems, the classic pattern is fork, which clones the calling process, followed by exec, which replaces the clone's program with a new one. Windows uses a different creation call that combines the steps. Either way, a family tree of processes results, rooted in an initial system process, and a parent can wait for its children and learn how they ended. When a process finishes, it releases its memory and files, and its exit status reports success or failure to whoever launched it. The shell prompt returning after a command, and a build system reporting that a step failed, are this machinery made visible.
+
+Each process sees its own virtual address space, a private range of addresses that the kernel and hardware map onto physical memory. One process cannot ordinarily read another's memory, not because it promises not to, but because the mapping does not exist. This isolation is what allows a word processor, a music player, and a bank's web page to coexist without mutual suspicion, and it is also why sharing data between processes requires explicit mechanisms — pipes, sockets, shared memory, files — rather than casual peeking.
+
+## Threads: concurrency within a process
+
+A thread is a stream of execution within a process. Threads of the same process share its memory and open files, but each has its own stack and registers, so several threads can genuinely run at once on different processor cores. A web browser uses threads to render pages, run scripts, and fetch resources concurrently. A photo editor uses them to apply a filter to different regions of an image in parallel. A server uses them, or asynchronous equivalents, to handle many clients without waiting for each in turn.
+
+Sharing is both the point and the peril. Because threads share memory, they can cooperate cheaply, but they can also race: two threads updating the same counter can interleave so that an increment is lost, and a thread reading data while another rewrites it can observe a torn, inconsistent state. Operating systems and programming languages provide synchronisation tools — locks that grant exclusive access, semaphores that count resources, condition variables that let threads wait for events — and the discipline of using them correctly is among the hardest parts of systems programming. Deadlock, where each thread holds a lock the other needs and both wait forever, is the classic failure, studied since the 1960s and still encountered in production systems every year.
+
+Processes and threads are therefore complementary. Processes give isolation at the cost of heavier creation and communication. Threads give cheap sharing at the cost of mutual danger. Modern systems use both, and much of software architecture is deciding where the boundaries should fall. A browser that isolates each site in its own process, for security, while using threads within each, is making exactly this calculation.
+
+<CompareTable head={["Aspect","Process","Thread"]} rows={[["Memory","Private address space","Shares the process address space"],["Creation cost","Heavier","Lighter"],["Communication","Explicit mechanisms such as pipes and sockets","Directly through shared memory"],["Failure impact","Usually contained","Can corrupt the whole process"],["Typical use","Isolating programs and users","Parallelism and responsiveness within a program"]]} />
+
+## Scheduling: who runs, and for how long
+
+At any moment, a computer typically has far more runnable threads than processor cores. The scheduler decides which thread runs on each core and for how long, switching between them so rapidly that the illusion of simultaneity holds. Each switch, called a context switch, saves one thread's state and restores another's; it is necessary work, but it produces nothing directly, so switching too often wastes capacity while switching too rarely makes the system feel unresponsive.
+
+Scheduling policies encode values. Round-robin gives each runnable thread a time slice in turn, which is fair and simple. Priority scheduling runs more important work first, which suits interactive tasks — a keystroke should echo instantly even while a backup runs — but risks starving low-priority work if priorities are careless. Modern general-purpose schedulers, such as the one in Linux, blend fairness with responsiveness, tracking how much processor time each thread has received and favouring those that have waited, while also considering energy, because on a phone or laptop the fastest schedule may drain the battery. Real-time systems, controlling medical devices, vehicles, or industrial equipment, make stronger promises: certain tasks must complete by deadlines, and the scheduler is designed and analysed to guarantee it.
+
+The scheduler also cooperates with the rest of the system. A thread that blocks waiting for disk or network input yields the processor voluntarily, letting others run; this is why a machine can feel busy and responsive while most of its processes are technically waiting. Load averages, the numbers administrators watch on servers from Singapore to Stockholm, summarise how many threads are runnable or waiting, and interpreting them well requires understanding this distinction between using the processor and queuing for it.
+
+<StepList steps={[{title:"A thread becomes runnable",body:"It is created, or it finishes waiting for input, a lock, or a timer."},{title:"The scheduler chooses",body:"Policy weighs priority, recent processor use, interactivity, and energy to pick the next thread for each core."},{title:"A context switch occurs",body:"The outgoing thread state is saved and the incoming thread state is restored by the kernel."},{title:"The thread runs or blocks",body:"It executes until its slice ends, it blocks on input or output, or it exits, and the cycle repeats."}]} />
+
+## Memory management and virtual memory
+
+Physical memory is finite and shared, yet every process behaves as if it owned a large, private, contiguous address space. Virtual memory is the machinery behind that illusion. The address space is divided into pages, commonly a few kilobytes each, and the kernel maintains page tables mapping each process's virtual pages to physical frames, or marking them as not currently in memory. Hardware, through the memory management unit, performs the translation on every access and enforces permissions: code pages may be executable but not writable, data pages writable but not executable, and unmapped addresses fault.
+
+When a process touches a page that is not in physical memory, a page fault interrupts into the kernel, which loads the page from storage or creates it fresh, updates the mapping, and resumes the process as if nothing happened. This demand paging means programs can start quickly, loading only the pages they actually use, and the total virtual memory of all processes can exceed physical memory, with less-used pages evicted to a swap area or compressed in memory. The same machinery provides memory-mapped files, copy-on-write sharing after fork — parent and child share pages until one writes, at which point the page is copied — and the protection that keeps processes apart.
+
+Virtual memory is a bargain with sharp edges. If the working sets of running processes exceed physical memory, the system spends its time paging instead of computing, a collapse called thrashing, recognisable by a busy disk and unresponsive applications. Good operating systems detect memory pressure and respond by reclaiming caches, compressing pages, or, on phones, terminating background applications according to policy. The history of computing contains a steady negotiation here: memory grows cheaper, programs grow larger, and the management techniques grow more sophisticated to keep the illusion intact.
+
+<Callout title="The address is not the place" tone="green">A virtual address is a name, not a location. The same virtual address in two processes refers to different physical memory, and the same physical page can appear at different virtual addresses. Almost every protection and sharing feature of modern systems is built on this indirection.</Callout>
+
+## File systems: organising permanence
+
+Storage devices present themselves as arrays of blocks. File systems turn blocks into the named, hierarchical world users recognise: files with contents and metadata, directories containing other directories, and paths that locate them. To do this, a file system maintains structures such as inodes on Unix-like systems, which record a file's size, owner, permissions, timestamps, and where its data blocks live, while directory entries map names to inodes. A file's name, notably, lives in its directory rather than in the file itself, which is why renaming is cheap and why a file can have several names through hard links.
+
+Durability is the hard part. Power can fail mid-write, leaving structures half-updated. Modern file systems use journalling, recording intended changes in a log before applying them, so that after a crash the system can replay or roll back to a consistent state instead of scanning the whole disk. Copy-on-write file systems take a different route, never overwriting live data and instead writing new versions, which also enables cheap snapshots — a feature prized for backups and for rolling back a bad update. The choice among file systems such as ext4, APFS, NTFS, and others reflects different emphases on performance, features, and the hardware they serve, from spinning disks to flash storage with its own wear-levelling behaviour.
+
+Above individual file systems, the operating system presents a unified view. On Unix-like systems, everything is mounted into one tree, and devices, pipes, and even process information appear as files, an idea summarised as everything is a file. Windows assigns drive letters and presents a different surface, while offering its own unified mechanisms underneath. Either way, applications open, read, write, and close through system calls, and the kernel routes each request to the right file system and device driver. Caching ties it together: recently used file data is kept in otherwise idle memory, which is why the second launch of an application is usually faster than the first.
+
+## Permissions and security: who may do what
+
+An operating system shared by people and programs needs rules about access. The classic Unix model attaches to each file an owner, a group, and permission bits for reading, writing, and executing, separately for the owner, the group, and everyone else. The familiar numeric form, such as 755 for a program everyone may run but only the owner may modify, encodes those bits in octal. Windows uses access control lists, which can express finer rules for named users and groups. Both answer the same question: given this identity and this requested action, is it allowed?
+
+Identity begins at login, where the system authenticates a user and issues credentials that processes inherit. The principle of least privilege says each program should run with only the rights it needs, so that a compromised media player cannot rewrite system files. Modern systems extend this with sandboxes that restrict even a user's own applications — a phone app that may access photos only with permission, a browser tab confined from the rest of the system — and with code signing that verifies software origin. Security updates, which users are urged to install promptly, mostly repair flaws in this enforcement machinery: a kernel bug that lets an unprivileged program escape its boundary undermines every rule built on top.
+
+Time is a quieter part of the same story. The operating system maintains the clock, schedules timers, timestamps files, and exposes time to programs, commonly as seconds since the Unix epoch of 1 January 1970 in the Unix tradition. Converting between that count and human dates, across time zones and daylight saving rules, is a perennial source of bugs, and a reminder that even apparently simple services carry decades of accumulated convention.
+
+<PullQuote cite="Andrew S. Tanenbaum, computer scientist and author of Modern Operating Systems">The operating system is the most fundamental piece of software and runs in kernel mode.</PullQuote>
+
+## Putting it together: what happens when you open an application
+
+Trace a single tap on an application icon. The shell or launcher asks the kernel to create a process. The kernel allocates an address space, maps the program file, and begins executing it, demand-paging code and libraries as they are touched. The application opens its data files, each open checked against permissions and routed through the file system, with cached blocks served from memory where possible. Its threads are scheduled across cores alongside everything else, yielding when they wait for storage or network. When it draws, it does so through graphics services that mediate access to the display hardware, so no application can scribble over another's window. When it is closed, or killed under memory pressure, the kernel reclaims its pages, closes its files, and records its exit. Thousands of such events happen in a second of ordinary use, coordinated by the machinery described above.
+
+## Conclusion
+
+An operating system is a manager, a referee, and a stage-builder. The kernel guards the boundary of privilege. Processes isolate programs; threads parallelise them. The scheduler shares the processor according to policy. Virtual memory gives every process a private world larger than the physical one. File systems organise permanence and survive crashes. Permissions decide who may do what. None of these ideas is new, and all of them are still evolving under pressure from phones, clouds, and security threats.
+
+Understanding them changes how you see every computer you use. A frozen application, a permission error, a mysterious slowdown under memory pressure, a file that survived a crash — each becomes a legible event in a system whose rules you know. That legibility is the beginning of real control over the machines that now mediate so much of daily life, in every country and every language.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Chmod Calculator](https://meridianparagon.com/chmod-calculator) — decode Unix permission bits, the operating system's access rules.
+- [Unix Timestamp Converter](https://meridianparagon.com/unix-timestamp-converter) — convert the timestamps kernels and filesystems keep.
+- [Cron Expression Generator](https://meridianparagon.com/cron-expression-generator) — build schedules for the background jobs an OS runs.
+- [User Agent Detector](https://meridianparagon.com/user-agent-detector) — see what your browser tells the system about itself.
+- [Mime Type Lookup](https://meridianparagon.com/mime-type-lookup) — look up the file-type labels operating systems rely on.
+</ToolBox>
+
+## Sources and further reading
+
+- Andrew S. Tanenbaum and Herbert Bos, Modern Operating Systems, Pearson.
+- Abraham Silberschatz, Peter B. Galvin, and Greg Gagne, Operating System Concepts, Wiley.
+- Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau, Operating Systems: Three Easy Pieces, Arpaci-Dusseau Books.
+- The Linux Kernel documentation, maintained by the Linux kernel community.
+- Maurice J. Bach, The Design of the UNIX Operating System, Prentice Hall, 1986.
