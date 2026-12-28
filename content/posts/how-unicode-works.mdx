@@ -1,0 +1,100 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Unicode Works: Code Points, UTF-8 and Every Character on Earth
+
+When a student in Dhaka messages her grandmother in Bengali, a shopkeeper in Cairo prices goods in Arabic, a nurse in Chengdu reads a patient's name in Chinese characters and a teenager in São Paulo ends the message with a laughing emoji, all of them are relying on the same quiet agreement. Somewhere, a table assigns every character they use a number, and an encoding turns that number into bytes that survive the journey through phones, servers and databases written by people who will never meet. That agreement is Unicode, and it is one of the most successful standards in computing history: a single character set for essentially every writing system on Earth, maintained so that text written today will still be readable in a century.
+
+Unicode feels invisible when it works, which is most of the time, and baffling when it breaks: the black diamonds, the mojibake, the name that will not fit in a form, the emoji that splits into pieces on an older phone. Every one of those failures is a collision between three different ideas that programmers routinely confuse: characters, code points and bytes. Separate those three, and the whole system becomes clear.
+
+<StatRow stats={[{value: '1,114,112', label: 'code points in the Unicode codespace, U+0000 to U+10FFFF'}, {value: '1991', label: 'year the first Unicode standard was published'}, {value: '128', label: 'characters in ASCII, the ancestor Unicode deliberately preserved'}, {value: '98%+', label: 'share of web pages served in UTF-8, by W3Techs surveys'}]} />
+
+## The world before Unicode: ASCII and the code page wars
+
+Computers store numbers, so text has always needed a mapping from characters to numbers. The mapping that won the early decades was ASCII, standardised in 1963, which assigned numbers 0 to 127 to the letters of English, the digits, punctuation and a set of control codes. ASCII was elegant and sufficient for American teletypewriters, and wholly insufficient for the rest of the planet. It had no accented letters for French or Spanish, no Bengali, no Arabic, no Chinese, no currency signs beyond the dollar.
+
+The industry patched the gap with code pages: keep ASCII in the lower 128 slots and fill the upper 128 with whatever a region needed. Western Europe used one table, Greece another, Russia another, Japan used multi-byte schemes of its own. The result was a Tower of Babel. A byte value meant one character in Athens and a different one in Moscow, and a file carried no reliable label saying which table produced it. Open a document with the wrong assumption and you got mojibake, the garbled text every veteran of the 1990s remembers. Worse, no single encoding could hold Bengali and Arabic and Chinese in one document, so genuinely multilingual text, a United Nations report, a linguistics paper, a chat between friends on three continents, was effectively impossible.
+
+Unicode, begun in the late 1980s by engineers at Xerox and Apple and published as a standard in 1991, proposed the obvious remedy: one universal table, assigning a unique number to every character of every script, past and present. The first version aimed at 65,536 characters, which turned out to be nowhere near enough once Chinese, Japanese and Korean ideographs, historical scripts and emoji were counted. The codespace was expanded to just over 1.1 million code points, of which roughly 300,000 are assigned so far, covering more than 160 scripts from Bengali and Arabic to Egyptian hieroglyphs and cuneiform.
+
+<KeyIdea title="The central idea">
+Unicode separates three layers: abstract characters, the code points that number them, and the encodings that turn code points into bytes. Most text bugs come from confusing one layer with another.
+</KeyIdea>
+
+## Code points, planes and the shape of the codespace
+
+A code point is simply a number in the Unicode table, written in hexadecimal with a U+ prefix: U+0041 is the Latin capital letter A, U+0985 is the Bengali letter অ, U+4E2D is the Chinese character 中 meaning middle, and U+1F600 is the grinning face emoji. The codespace is organised into seventeen planes of 65,536 code points each. Plane 0, the Basic Multilingual Plane, holds nearly all living scripts: Latin, Bengali, Devanagari, Arabic, Hebrew, Cyrillic, Greek, Thai, Hangul syllables and the common Chinese characters. The higher planes hold rarer ideographs, historical scripts such as Linear B, musical notation, mathematical symbols and most emoji. A plane is not a quality ranking; it is an address range, and whether a character sits in plane 0 or plane 2 matters mainly for how many bytes its encoding needs.
+
+Two distinctions inside the table matter enormously. First, Unicode encodes characters, not glyphs. The letter A is one code point whether it is drawn in a serif font, a sans-serif font, bold or italic; the font supplies the shape. Second, some code points are not characters you ever see alone. Combining marks, such as the Bengali vowel signs or the Arabic vowel marks, attach to a preceding base character. Control and format characters, such as the zero-width joiner and the right-to-left mark, steer layout without printing anything. And a range of code points is reserved for private use, letting organisations define internal symbols, which is exactly how legacy font encodings such as Bijoy for Bengali smuggled their glyphs into documents, a workaround whose consequences still surface whenever an old Bengali file renders as gibberish on a modern system.
+
+## UTF-8, UTF-16 and UTF-32: three ways to write the numbers
+
+A code point is an abstract number; storing or transmitting it requires an encoding, and Unicode defines three. UTF-32 is the simplest: every code point becomes exactly four bytes. It is wasteful, quadrupling the size of English text, but trivially predictable, and some internal processing uses it for that reason. UTF-16 stores each code point in one or two 16-bit units: Basic Multilingual Plane characters take two bytes, and higher characters take four bytes as a surrogate pair, two values from a reserved range that combine to name one code point. UTF-16 is the native string format of Windows and Java, a legacy of the era when 65,536 characters looked like plenty.
+
+UTF-8, designed by Ken Thompson and Rob Pike in 1992, is the encoding that conquered the world, and its design is a small masterpiece. ASCII characters encode as themselves, one byte each, so every valid ASCII file is already valid UTF-8 and decades of software kept working. Characters beyond ASCII take two, three or four bytes, with leading bits in each byte announcing its role, so a decoder that loses its place can resynchronise at the next character boundary. Bengali letters take three bytes each, Arabic letters two, common Chinese characters three, and emoji four. UTF-8 is also byte-order independent, sorts in code point order, and never contains a zero byte inside a character, which made it safe for the C-based infrastructure of the internet. By current surveys it carries well over 98 percent of web pages, and it is the default for JSON, for modern databases and for essentially every new protocol.
+
+<CompareTable head={['Encoding', 'Bytes per character', 'Where you meet it']} rows={[['UTF-8', '1 to 4, ASCII stays 1', 'The web, JSON, Linux, modern APIs'], ['UTF-16', '2 or 4, via surrogate pairs', 'Windows, Java, JavaScript strings'], ['UTF-32', 'Always 4', 'Internal processing, some fonts and tools'], ['ASCII', '1, only 128 characters', 'Legacy systems, a subset of UTF-8']]} />
+
+<Callout title="UTF-8 is the safe default" tone="green">
+For new systems, store and transmit text as UTF-8, declare it explicitly in headers and metadata, and treat any other encoding as a legacy format to convert at the boundary. Nearly every mojibake incident begins with an undeclared or misdeclared encoding.
+</Callout>
+
+## Characters are not what users count: grapheme clusters
+
+Here is the trap that catches almost every programmer once. What a user calls one character is often several code points. The Bengali word ক্ষ, the conjunct in words like শিক্ষা meaning education, is built from ক, a virama that suppresses its vowel, and ষ: three code points, one visible unit. The Arabic word السلام carries letters that join and change shape depending on their neighbours, with optional vowel marks layered above and below. A Chinese character is usually one code point, which makes Chinese text deceptively simple by comparison, while a Korean syllable can be one precomposed code point or a sequence of jamo letters. Even European text joins in: the letter é can be the single code point U+00E9 or the letter e followed by a combining acute accent, two code points that render identically.
+
+Unicode calls the user-perceived unit a grapheme cluster, and defines rules for segmenting text into clusters. The practical consequences are everywhere. Counting characters with a naive length function counts code points, bytes or UTF-16 units depending on the language, and all three answers can differ for the same string. Truncating a name to fit a database column can slice a cluster in half, leaving a dangling combining mark or half an emoji. Reversing a string code point by code point scrambles Bengali conjuncts and detaches accents. Mature text libraries therefore iterate by grapheme cluster, and interfaces that limit input, a headline field, a username, a text message counter, should count what the user sees.
+
+<StepList steps={[{title: 'Start with characters', body: 'Decide what text you mean: letters, marks and symbols from any script, independent of fonts.'}, {title: 'Map to code points', body: 'Each character has a permanent U+ number in the Unicode table; numbers are never reused or moved.'}, {title: 'Encode to bytes', body: 'UTF-8 turns code points into one to four bytes each, keeping ASCII identical to itself.'}, {title: 'Declare the encoding', body: 'Headers, metadata or a byte order mark tell the receiver how to decode; guessing causes mojibake.'}, {title: 'Process by grapheme', body: 'Count, truncate and edit by grapheme clusters so conjuncts, accents and emoji stay intact.'}]} />
+
+## Normalisation: when equal text is not identical bytes
+
+Because é can be written two ways, two strings that look identical can differ byte for byte, and a naive comparison calls them unequal. A user registers an account with a name typed one way, logs in with it typed another, and the system insists the account does not exist. Unicode normalisation fixes this by defining canonical forms: NFC composes characters into their single-code-point forms where possible, NFD decomposes everything into base letters plus combining marks, and the compatibility forms NFKC and NFKD additionally fold stylistic variants, turning the ﬁ ligature into f and i, or full-width digits into ordinary ones. The web, file systems and security standards each pick a form; the important thing is to pick one, apply it at every boundary, and compare normalised text. Compatibility folding is powerful and dangerous in equal measure, since it can change meaning, so it belongs in search indexes and identifier checks rather than in the stored original.
+
+Case folding hides similar depth. The German ß uppercases to SS or to ẞ depending on convention, the Turkish dotted capital İ lowercases differently from the English I, and Greek sigma has a special final form. Unicode supplies the data tables for all of this, but only software that consults them, rather than assuming English rules, behaves correctly for a user in Istanbul or Athens.
+
+## Emoji, joiners and the politics of the picture characters
+
+Emoji began as a Japanese mobile-phone feature and were absorbed into Unicode from 2010 onward, which is why a smiling face has a code point, a name and a permanent place in the standard. Simple emoji are single code points, but the expressive ones are sequences. Skin-tone modifiers follow a base emoji and recolour it. Flags are pairs of regional indicator symbols that spell a country code. The family and profession emoji are assembled with the zero-width joiner, U+200D, gluing a woman, a joiner and a laptop into a single woman technologist glyph; on a system too old to know the sequence, it falls back to showing the pieces separately, which is why a message can arrive as a small parade of symbols on an outdated phone. The same joiner is a workhorse in Bengali and Devanagari text, controlling conjunct formation, so a character invented for Indic scripts now also builds emoji families.
+
+Emoji also expose Unicode's human side. New emoji are proposed, debated and approved through the Unicode Consortium, with representation, professions, foods and cultural objects argued over in public. Once encoded, a character is never removed, because stability is the standard's founding promise: text encoded in 1995 must decode identically forever. That permanence is why the table contains some oddities and duplicates, and why getting an encoding decision right matters more than getting it quickly.
+
+<PullQuote cite="The Unicode stability promise">
+Once a character is encoded, its number and identity never change. The standard grows by addition only, so that every document ever written in Unicode stays readable.
+</PullQuote>
+
+## Direction, shaping and scripts that refuse to be simple
+
+Storing characters in logical order, the order they are typed and read, is only half the job; displaying them is the other half. Arabic and Hebrew run right to left, numbers and embedded English run left to right, and the Unicode Bidirectional Algorithm decides how a mixed sentence, an Arabic paragraph quoting an English product name and a price, is laid out without scrambling. Bengali, Devanagari and similar scripts require shaping: consonant clusters fuse into ligatures, vowel signs reorder around their consonant, and the rendering engine, not the stored text, produces the final glyphs. This is why copying text out of a badly built PDF can yield characters in visual rather than logical order, and why searching Bengali text works only when the stored sequence is genuinely Unicode rather than a legacy font encoding that stored glyphs in display order.
+
+The Bijoy-to-Unicode conversion problem familiar to every Bengali publisher is exactly this: decades of documents were typed in a font-based encoding where bytes meant glyph shapes, so converting them requires mapping shapes back to characters and restoring logical order, conjunct by conjunct. The same story repeats worldwide with legacy encodings for Arabic, Thai and others, and Unicode is the destination every conversion aims at because it is the only representation that search engines, screen readers and future software can all interpret.
+
+## Pitfalls that bite in production
+
+The recurring production failures form a short, memorable list. Declaring the wrong charset, or none, turns UTF-8 bytes into mojibake at the first non-English name. Sizing database columns in bytes while thinking in characters truncates Bengali and emoji text that needs three or four bytes per code point, the classic MySQL lesson that produced the utf8mb4 encoding after years of silent emoji loss. Sorting with byte order instead of locale-aware collation puts accented and non-Latin names in nonsense positions. Validating names with a regular expression that allows only A to Z rejects most of the planet, including the apostrophes and hyphens of perfectly ordinary English names. And security checks that skip normalisation invite homograph attacks, where a look-alike Cyrillic а impersonates a Latin a in a domain name or username.
+
+<Callout title="Test with real names" tone="orange">
+Before shipping any form, test it with names like শিক্ষা, السلام, 中文, José, Björk and a family emoji. If the system stores, searches, sorts and displays all of them correctly, it is probably handling Unicode honestly.
+</Callout>
+
+## Why Unicode endures
+
+Unicode succeeded where earlier universal character sets failed because it was pragmatic: it preserved ASCII, it encoded characters rather than glyphs, it promised permanence, and UTF-8 made adoption nearly free for the internet's existing infrastructure. The result is that a single string type can now hold a Dhaka student's Bengali essay, a Cairo shopkeeper's Arabic ledger, a Chengdu nurse's patient list and a São Paulo teenager's emoji, and every layer of modern software, from databases to screen readers to search indexes, can process all of them with the same code. The remaining work is mostly discipline: encode in UTF-8, declare it, normalise before comparing, count graphemes rather than bytes, and test with the world's real text instead of placeholder English. Do those things, and the agreement that lets every character on Earth travel through your system will hold.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Bijoy to Unicode Converter](https://meridianparagon.com/bijoy-to-unicode-converter) — convert legacy Bijoy-encoded Bengali text into proper Unicode.
+- [Bangla Numeral Converter](https://meridianparagon.com/bangla-numeral-converter) — switch numbers between Bengali digits and English digits.
+- [Unicode to Bijoy Converter](https://meridianparagon.com/unicode-to-bijoy-converter) — convert Unicode Bengali back to Bijoy for legacy workflows.
+- [Fancy Font Generator](https://meridianparagon.com/fancy-font-generator) — restyle text with decorative Unicode characters and symbols.
+- [Case Converter](https://meridianparagon.com/case-converter) — change text between upper, lower, title and sentence case.
+</ToolBox>
+
+## Sources and further reading
+
+- The Unicode Consortium, The Unicode Standard, version 15.1 and later, unicode.org.
+- RFC 3629, UTF-8, a Transformation Format of ISO 10646, Internet Engineering Task Force, 2003.
+- Unicode Standard Annex 15, Unicode Normalization Forms, Unicode Consortium.
+- Unicode Standard Annex 29, Unicode Text Segmentation, Unicode Consortium.
+- Unicode Standard Annex 9, Unicode Bidirectional Algorithm, Unicode Consortium.
+- Joel Spolsky, The Absolute Minimum Every Software Developer Absolutely, Positively Must Know About Unicode and Character Sets, 2003.
+- W3Techs, Usage Statistics of Character Encodings for Websites, ongoing survey.

@@ -1,0 +1,114 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How TCP Works: Handshakes, Congestion Control and Reliable Delivery
+
+When a doctor in Nairobi downloads a medical image from a hospital server in another city, a student in Hanoi submits an examination form, or a small exporter in Dhaka sends an invoice to a buyer in Rotterdam, the data crosses a network that makes almost no promises. The underlying Internet Protocol, IP, will try to carry each packet towards its destination, but packets can be lost when a router queue overflows, duplicated when a route changes, delayed by very different amounts, or delivered out of order. Yet the file that arrives is, byte for byte, the file that was sent, in the right order, with nothing missing and nothing repeated. The protocol that turns that unreliable packet service into a dependable stream is the Transmission Control Protocol, TCP.
+
+TCP is one of the two great transport protocols of the internet, designed in the 1970s by Vint Cerf and Robert Kahn and specified in its classic form by Jon Postel in RFC 793 in 1981, later consolidated and updated in RFC 9293 in 2022. It sits between applications and IP. Above it, programs such as web browsers, email clients and file-transfer tools see a clean, ordered stream of bytes, like reading from a pipe. Below it, TCP chops that stream into pieces, numbers them, watches for acknowledgements, resends what disappears, and continually adjusts how fast it sends so that it neither starves the application nor overwhelms the network. Almost everything you do online that must arrive exactly — web pages over HTTPS, email, database connections, software updates, remote shells — rides on those mechanisms, or on their modern successor QUIC, which deliberately copies many of them.
+
+<StatRow stats={[{value: '1981', label: 'year RFC 793 specified classic TCP'}, {value: '65,535', label: 'possible port numbers on each IP address'}, {value: '3', label: 'messages in the opening handshake: SYN, SYN-ACK, ACK'}, {value: '32 bits', label: 'width of a TCP sequence number, wrapping around the byte stream'}]} />
+
+## Where TCP sits: segments, ports and connections
+
+An application does not hand TCP individual messages with boundaries preserved. It writes bytes, and TCP decides how to package them. Each package is called a segment: a TCP header followed by a chunk of the byte stream. That segment becomes the payload of an IP packet, which routers forward independently. A segment is usually sized to fit the path without fragmentation; the maximum segment size, or MSS, is negotiated when the connection opens and is commonly around 1,460 bytes of data on a standard Ethernet path, although modern paths and tunnels change the exact figure. Send too large a segment and IP may fragment it, so that losing one fragment loses everything; send too small and header overhead wastes capacity. TCP therefore also learns, through path MTU discovery, how large a packet the whole route can carry.
+
+Because one machine runs many programs at once, IP addresses alone are not enough. A port is a 16-bit number that identifies which application endpoint should receive the data. Well-known ports are reserved by convention — 443 for HTTPS, 25 and 587 for mail submission, 22 for SSH — while the client side of a connection usually picks a temporary, ephemeral port for the duration of that conversation. A TCP connection is identified by four values together: the source address, the source port, the destination address and the destination port. That four-tuple is why a server in Frankfurt can hold tens of thousands of simultaneous connections on port 443, each distinguished by the client's address and ephemeral port, and why a network engineer in Amsterdam can run a web server, a mail server and a database on one machine without their traffic mixing.
+
+TCP is connection-oriented, meaning both ends keep state about the conversation: what has been sent, what has been acknowledged, how much the receiver can accept, and how fast the path seems to be. That state lives only at the endpoints, not in the routers. This is the end-to-end principle in action. The network core stays comparatively simple and forwards packets; the intelligence about reliability sits with the two computers that actually care whether the data arrived. It is a major reason the internet could grow so fast: new applications and new reliability strategies could be deployed at the edges without rebuilding the middle.
+
+<KeyIdea title="The central idea">
+IP moves packets on a best-effort basis. TCP, running only at the two endpoints, numbers every byte, tracks acknowledgements, retransmits losses and paces itself, presenting applications with a reliable, ordered byte stream.
+</KeyIdea>
+
+## The three-way handshake
+
+Before data flows, the two ends must agree that both are present, both are willing, and both know where the other's numbering starts. They do this with the famous three-way handshake. The client sends a segment with the SYN flag set, carrying its initial sequence number. The server replies with SYN and ACK together: its own initial sequence number, and an acknowledgement of the client's. The client completes the exchange with a plain ACK. Only then is the connection established, although modern extensions can sometimes carry early data sooner.
+
+Three messages, rather than two, are needed because each side must confirm that the other received its starting number. With two, a delayed duplicate SYN from an old, dead connection could trick a server into believing a new connection existed. The initial sequence numbers are not zero and not predictable; they are chosen to be hard to guess, because an attacker who can predict them can inject forged segments into someone else's connection. Modern systems derive them from a secret and a clock, as described in RFC 6528. During the handshake the ends also exchange options: the MSS each can receive, whether window scaling is supported, whether selective acknowledgements are allowed, and timestamps that later help measure round-trip time and reject old duplicates.
+
+<StepList steps={[{title: 'SYN', body: 'The client chooses an initial sequence number and sends SYN, with options such as MSS, window scaling and SACK permission.'}, {title: 'SYN-ACK', body: 'The server allocates connection state, chooses its own initial sequence number, and acknowledges the client number plus one.'}, {title: 'ACK', body: 'The client acknowledges the server number plus one. Both sides now agree on numbering and can send data.'}, {title: 'Data and acknowledgement', body: 'Bytes flow in both directions, each segment numbered, each receiver acknowledging the next byte it expects.'}, {title: 'FIN and close', body: 'Each side closes its sending direction with FIN, is acknowledged, and the connection state is eventually discarded after a waiting period.'}]} />
+
+Closing uses a FIN from each direction, each acknowledged, and the side that closes first waits in TIME_WAIT so delayed duplicates cannot corrupt a later connection reusing the same ports. The handshake also costs a round trip, which is why long paths motivated Fast Open and QUIC.
+
+## Sequence numbers and acknowledgements
+
+TCP numbers bytes, not segments. Every byte in the stream has a position, and the sequence number in a segment header is the position of the first data byte in that segment. If a segment carries 1,000 bytes starting at position 5,001, the next segment starts at 6,001. The receiver replies with an acknowledgement number meaning, precisely, "I have received everything up to this point in order, and this is the next byte I expect." Acknowledging 6,001 therefore confirms all bytes before it, a scheme called cumulative acknowledgement. One small ACK can confirm a great deal of data, and if an ACK itself is lost, the next ACK usually covers it, so acknowledgements do not need to be reliable themselves.
+
+This numbering is what makes reordering and duplication harmless. Segments may arrive in any order because each announces where its bytes belong; the receiver holds out-of-order data in a buffer and delivers it to the application only when the gap before it is filled. A duplicate segment is recognised by its sequence range and discarded. The 32-bit sequence space wraps around after about four gigabytes, which on a fast modern link can happen in seconds, so timestamps and careful window rules protect against an old delayed segment being confused with new data at the same position in a later lap around the number space.
+
+## Retransmission: recovering from loss
+
+When a segment disappears, TCP must notice and resend it. The oldest mechanism is a timer. The sender estimates the round-trip time, RTT, from acknowledgements, keeping a smoothed average and a measure of variation, and sets a retransmission timeout comfortably above the expected value, as specified in RFC 6298. If no acknowledgement advances before the timer expires, the oldest unacknowledged segment is resent and the timer backs off, doubling on repeated failure, because persistent silence may mean congestion or a broken path rather than a single unlucky packet.
+
+Waiting for a timer is slow, so TCP also listens to the pattern of acknowledgements. If a segment is lost but later segments arrive, the receiver keeps acknowledging the same next-expected byte, producing duplicate ACKs. Three duplicate ACKs are strong evidence that one segment is missing while the path itself works, so the sender performs fast retransmit: it resends the missing segment immediately, without waiting for the timeout. Selective acknowledgement, SACK, specified in RFC 2018, improves this further by letting the receiver report exactly which blocks of bytes it holds beyond the gap. With SACK, a sender that lost three segments out of twenty resends those three, rather than guessing or resending everything after the gap. For a logistics firm in Istanbul syncing warehouse records over a lossy rural link, that precision is the difference between a quick repair and a flood of needless repeats.
+
+<Callout title="Loss is information" tone="green">
+TCP traditionally treats packet loss as a signal that the path is congested, not merely unlucky. That assumption built the modern internet, but on lossy wireless links it can be wrong, which is why newer algorithms also watch delay and delivery rate.
+</Callout>
+
+## Flow control: not drowning the receiver
+
+Reliability is useless if the sender overwhelms the receiver's memory. Flow control protects the receiving application. Every ACK advertises a receive window: how many bytes beyond the acknowledged point the receiver is currently willing to accept. The sender must keep unacknowledged data within that window. If the receiving application reads slowly — a busy database in Toronto writing to disk, or a phone in Accra whose owner has paused a download — the window shrinks towards zero and the sender pauses, periodically probing with tiny segments to learn when space opens again.
+
+The original window field was 16 bits, capping it at 65,535 bytes, which was generous in 1981 and hopeless on a modern long, fast path. Window scaling, negotiated in the handshake, multiplies the advertised value by a power of two, allowing windows of many megabytes. This matters because of the bandwidth-delay product: to keep a 1 gigabit per second path with a 100 millisecond round trip fully busy, roughly 12.5 megabytes must be in flight at once. A window smaller than that product caps throughput no matter how fast the link is, a classic cause of the complaint that a fast connection behaves slowly between distant cities. Auto-tuning in modern operating systems grows socket buffers to match the path, so this is now usually handled for you, but the principle still explains many performance mysteries.
+
+Flow control and congestion control are often confused, and the distinction is worth stating plainly. Flow control is about the receiver: do not send more than it can buffer. Congestion control is about the network between the endpoints: do not send more than the path can carry. TCP obeys whichever limit is smaller.
+
+## Congestion control: sharing the network fairly
+
+The hardest problem TCP solves is not loss recovery but restraint. If every sender transmitted as fast as it could, router queues would fill, packets would drop in waves, retransmissions would add more load, and the network would collapse into carrying mostly repeated data. This nearly happened in the congestion collapses of the mid-1980s, and Van Jacobson's 1988 work on congestion avoidance and control gave TCP the algorithms that saved it. The sender maintains a congestion window, cwnd, an estimate of how much unacknowledged data the path can safely hold, and it learns that estimate by probing.
+
+A new connection begins in slow start, which despite the name grows exponentially: the window roughly doubles each round trip as acknowledgements return, starting from a small initial window, commonly ten segments today. Exponential growth finds the path's capacity quickly, but it must stop before overshooting badly. When loss is detected, or a threshold is crossed, TCP moves into congestion avoidance, where growth becomes cautious and roughly linear: about one extra segment per round trip. On loss, the window is cut, traditionally by half. This pattern — increase slowly, decrease sharply — is called additive increase, multiplicative decrease, or AIMD, and its sawtooth shape is the heartbeat of classic TCP. AIMD has a beautiful fairness property: competing connections sharing a bottleneck tend to converge towards equal shares, because the additive phase adds the same amount to each while the multiplicative cut removes more from the larger flow.
+
+Modern variants refine how loss and delay are interpreted. TCP CUBIC, the long-standing default in Linux, grows its window as a cubic function of time since the last loss, probing gently near the previous maximum and faster when far from it, which suits high-bandwidth, long-delay paths far better than the original linear growth. TCP BBR, developed at Google and described in an IETF draft, takes a different approach entirely: it models the path by estimating bottleneck bandwidth and minimum round-trip time from delivery-rate measurements, then paces sending to match that model, rather than treating every loss as congestion. BBR can greatly improve throughput on paths with buffers that are too deep, the bufferbloat problem, where oversized queues add seconds of delay. Explicit Congestion Notification, ECN, lets routers mark packets instead of dropping them, giving senders an earlier, gentler signal. Pacing — spreading segments evenly over time instead of releasing them in bursts when ACKs arrive — has become equally important, because bursts overflow queues that the average rate would not.
+
+<PullQuote cite="The design lesson of congestion control">
+TCP does not know the capacity of the path in advance. It earns that knowledge by probing, backing off on signals of overload, and probing again, so millions of independent connections can share links none of them owns.
+</PullQuote>
+
+## Head-of-line blocking and the limits of one stream
+
+TCP's guarantee of ordered delivery has a cost. If one segment is lost, later segments that arrived perfectly cannot be delivered to the application until the missing bytes are retransmitted, because the stream must have no gaps. This is head-of-line blocking: one missing piece holds up everything behind it. For a single file download that is exactly right. For a web page loading many independent resources over one connection, or a video call where a stale frame is worthless, it is harmful. HTTP/2 multiplexed many requests over one TCP connection and discovered that a single lost segment could stall all of them, which was a central motivation for HTTP/3 over QUIC, where independent streams are delivered independently.
+
+## TCP, UDP and QUIC compared
+
+UDP, the User Datagram Protocol, is TCP's minimalist sibling. It adds ports and a checksum to IP and then stops: no handshake, no numbering, no retransmission, no congestion control of its own. That sounds like a defect until you consider applications that prefer timeliness to completeness. A live voice call in Warsaw would rather drop a syllable than pause to retransmit it; a game would rather show the newest position than a perfectly ordered history; DNS lookups are small and can simply be retried. Those applications either accept loss or build exactly the reliability they need on top.
+
+QUIC, standardised by the IETF in RFC 9000 in 2021, builds a modern transport on top of UDP, partly to escape middlebox ossification. It integrates TLS 1.3 encryption into the handshake, supports many independent streams without head-of-line blocking between them, allows connection migration when a device changes network, and implements loss recovery and congestion control informed by decades of TCP experience. HTTP/3 runs over QUIC, and a large share of web traffic from major providers already uses it. The right mental model is not that QUIC refutes TCP, but that it re-implements TCP's hard-won lessons in user space, where they can evolve faster, with encryption and multiplexing built in from the start.
+
+<CompareTable head={['Property', 'TCP', 'UDP', 'QUIC']} rows={[['Delivery', 'Reliable and ordered byte stream', 'Best effort, unordered datagrams', 'Reliable, ordered within each stream'], ['Connection setup', 'Three-way handshake, then TLS separately', 'None', 'Combined transport and TLS 1.3 handshake'], ['Loss handling', 'Retransmission, fast retransmit, SACK', 'Left to the application', 'Retransmission with richer acknowledgements'], ['Congestion control', 'Built in: CUBIC, BBR and others', 'Left to the application', 'Built in, similar algorithms, in user space'], ['Head-of-line blocking', 'Yes, across the whole connection', 'No, but no ordering either', 'Only within a single stream'], ['Typical uses', 'HTTPS, email, SSH, databases', 'DNS, voice, games, live media', 'HTTP/3 and modern web traffic']]} />
+
+<KeyIdea title="Reliability is a trade-off">
+TCP trades latency for correctness: it will wait, resend and reorder to deliver an exact stream. Protocols differ mainly in where they place that trade-off, not in whether the network underneath is unreliable. It always is.
+</KeyIdea>
+
+## Seeing TCP yourself
+
+TCP is unusually observable. Packet capture tools such as Wireshark show the handshake, sequence numbers, duplicate ACKs and retransmissions of a real connection, turning this article's abstractions into rows you can click. Operating system tools list live connections and their states, so you can watch a browser's sockets move through SYN-SENT, ESTABLISHED and TIME_WAIT. A developer in Dhaka debugging why her service is slow for clients in Europe, for instance, might capture a connection and discover a tiny receive window, a path with heavy retransmission, or a congestion window that never grows because loss keeps resetting it — three different problems with three different fixes, all invisible if she only measures total download time.
+
+## Why TCP endures
+
+TCP has carried the internet from a research network to the substrate of banking, healthcare, logistics, education and entertainment, not because its first design was perfect, but because its core decisions were right and its algorithms could evolve. Number the bytes. Acknowledge cumulatively. Retransmit what is lost. Respect the receiver. Probe the path and back off when it pushes back. Keep the intelligence at the endpoints. Every modern transport, including QUIC, is a commentary on those sentences.
+
+So the next time a form submits cleanly from a phone on a crowded train, a software update arrives intact over a flaky hotel network, or a file crosses an ocean without a single wrong byte, remember what happened underneath: a handshake agreed on numbers, acknowledgements clocked data across the path, losses were repaired, and a congestion window rose and fell like breathing, sharing the network with millions of strangers. That quiet negotiation, repeated billions of times a day, is how an unreliable network became the most reliable delivery system humanity has ever built.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Time Zone Converter](https://meridianparagon.com/time-zone-converter) — convert a meeting or release time between cities around the world.
+- [Date Difference Calculator](https://meridianparagon.com/date-difference-calculator) — count the days between two dates for schedules and deadlines.
+- [Currency Converter](https://meridianparagon.com/currency-converter) — convert amounts between international currencies at current rates.
+- [Angle Converter](https://meridianparagon.com/angle-converter) — convert between degrees, radians and other angle units.
+- [Week Number Calculator](https://meridianparagon.com/week-number-calculator) — find the calendar week number for any date.
+</ToolBox>
+
+## Sources and further reading
+
+- RFC 9293, Transmission Control Protocol (TCP), Internet Engineering Task Force, 2022.
+- RFC 793, Transmission Control Protocol, Internet Engineering Task Force, 1981.
+- RFC 6298, Computing TCP's Retransmission Timer, Internet Engineering Task Force, 2011.
+- RFC 2018, TCP Selective Acknowledgment Options, Internet Engineering Task Force, 1996.
+- RFC 5681, TCP Congestion Control, Internet Engineering Task Force, 2009.
+- Van Jacobson, Congestion Avoidance and Control, ACM SIGCOMM, 1988.
+- Neal Cardwell and others, BBR: Congestion-Based Congestion Control, ACM Queue, 2016.
+- RFC 9000, QUIC: A UDP-Based Multiplexed and Secure Transport, Internet Engineering Task Force, 2021.
+- W. Richard Stevens, TCP/IP Illustrated, Volume 1, Addison-Wesley.

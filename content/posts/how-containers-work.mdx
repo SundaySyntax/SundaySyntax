@@ -1,0 +1,109 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Containers Work: Namespaces, Cgroups and Docker Under the Hood
+
+When a payments team in Singapore deploys a checkout service, a hospital group in Toronto updates a records API, or a small logistics startup in Nairobi ships a tracking dashboard, they increasingly ship the same kind of artefact: a container image. The image contains the application and everything it needs to run, and it behaves the same way on a developer laptop, a test server and a production cluster on another continent. That portability made containers the default unit of modern software delivery. Yet a container is not a tiny virtual machine, and it is not magic. It is an ordinary process, or a small group of processes, running on a shared Linux kernel, wrapped in a set of kernel features that control what the process can see, what it can use and what files it starts with.
+
+Understanding those features matters because they explain both the power and the limits of the technology. Containers start in milliseconds because there is no guest operating system to boot. They pack densely onto a host because they share one kernel. For exactly the same reason, their isolation is weaker than a virtual machine's, a kernel flaw can affect every container on the host, and a careless resource limit can let one noisy neighbour starve the rest. This article goes under the hood: namespaces, control groups, union filesystems, image layers, the Open Container Initiative standards, and the security and orchestration layers built on top.
+
+<StatRow stats={[{value: '2013', label: 'year Docker popularised containers for mainstream developers'}, {value: '2008', label: 'year LXC brought the kernel pieces together as Linux Containers'}, {value: '2015', label: 'year the Open Container Initiative was founded to standardise formats'}, {value: '1', label: 'shared host kernel underneath every container on a machine'}]} />
+
+## A short history: from chroot to Docker
+
+The ideas behind containers accumulated over decades. The chroot system call, dating to the late 1970s, changed a process's view of the root directory, giving it a private-looking filesystem tree. FreeBSD Jails in 2000 and Solaris Zones in 2004 went further, partitioning a single operating system into isolated environments. On Linux, the decisive pieces arrived in the kernel between 2002 and 2008: namespaces, which partition what a process can see, and control groups, or cgroups, developed at Google and merged in 2008, which partition what a process can use. LXC, also in 2008, combined them into usable Linux containers, and Google's internal Borg system showed at enormous scale that containerised workloads could run a global fleet.
+
+What Docker added in 2013 was not new kernel technology but a developer experience: a simple command line, a layered image format, a public registry and a build recipe called a Dockerfile. Suddenly a developer in Berlin and an operator in Sydney could exchange a complete, runnable environment with one command. The ecosystem then standardised. The Open Container Initiative, founded in 2015 under the Linux Foundation, now specifies the image format, the runtime interface and the distribution protocol, so images built by one tool run under runtimes written by others. Docker, containerd, Podman, CRI-O and Kubernetes all speak, directly or indirectly, that common language.
+
+<KeyIdea title="The central idea">
+A container is a process with a restricted view of the system, a restricted share of resources and a packaged filesystem, all enforced by the host kernel. There is no second kernel and no emulated hardware.
+</KeyIdea>
+
+## Namespaces: controlling what a process can see
+
+Namespaces are the isolation mechanism. Each namespace type wraps a particular global resource so that processes inside see their own private instance of it. The kernel provides several types, and a container runtime creates fresh ones for each container.
+
+The PID namespace gives the container its own process numbering. Inside, the main application is typically process 1, and it cannot see or signal processes outside. This has a practical consequence many developers learn the hard way: process 1 has special duties in Unix, including reaping zombie children and handling signals, so a naive application running as PID 1 may ignore termination signals or accumulate zombies unless a small init process is added.
+
+The network namespace gives the container its own network stack: its own interfaces, addresses, routing table and firewall rules. Typically the runtime creates a virtual Ethernet pair, one end inside the container and one end on a bridge on the host, and traffic is translated or routed from there. This is why two containers can both listen on port 80 without conflict, and why publishing a port is an explicit act of mapping a host port into the container's private network.
+
+The mount namespace gives the container its own view of mounted filesystems, which is what allows its root directory to be the image's filesystem rather than the host's. The UTS namespace isolates the hostname, so each container can believe it has its own name. The IPC namespace isolates System V inter-process communication and POSIX message queues. The user namespace maps user and group IDs, so a process can be root, user 0, inside the container while being an unprivileged user on the host; this is the foundation of rootless containers. Finally, the cgroup namespace virtualises the container's view of its own control group, and the time namespace, added in Linux 5.6, can offset the monotonic and boot clocks.
+
+Namespaces compose. A runtime clones a new process with flags requesting fresh namespaces, sets up mounts, networking and identity inside them, and then executes the application. From the application's perspective it has a machine to itself. From the kernel's perspective it is one process tree among many, each looking at the same kernel through different partitions.
+
+<Callout title="Isolation is a view, not a wall" tone="green">
+Namespaces change what a process can see and name; they do not create a separate kernel. Anything the namespace model fails to partition, and any bug in the shared kernel, is shared by every container on the host.
+</Callout>
+
+## Cgroups: controlling what a process can use
+
+If namespaces answer "what can it see", cgroups answer "how much can it have". A control group is a node in a hierarchy to which processes are attached, with controllers that account for and limit resources: CPU time, memory, block I/O, network priority and the number of processes, among others. Cgroups version 2, now the default on most distributions, unified the hierarchy and made delegation to unprivileged users practical, which rootless tooling relies on.
+
+CPU control works in two flavours. A weight or shares setting divides contended CPU proportionally, so a busy batch job yields to a latency-sensitive API when both want the processor, while still using idle capacity when the API is quiet. A quota or bandwidth limit instead caps usage over a period, so a container limited to half a core is throttled even if the host is idle. That distinction explains a common production surprise: a service with a tight CPU limit can show high latency from throttling while the host looks mostly empty, because the quota, not the machine, is the constraint.
+
+Memory control sets a ceiling and accounts usage, including page cache. When a container exceeds its memory limit, the kernel reclaims cache and, if that is not enough, invokes the out-of-memory killer inside the cgroup, terminating a process in that container rather than destabilising the host. Operators learn to read the tell-tale exit code 137 and to distinguish a container killed for exceeding its own limit from a host-wide memory crisis. The pids controller caps the number of processes, blunting fork bombs, and I/O controllers can weight or throttle disk bandwidth so that a backup job in one container does not stall database writes in another.
+
+A platform engineer in Amsterdam running a multi-tenant build service, for example, combines all of these: each customer's build gets a CPU weight, a memory ceiling, a process cap and an I/O limit, so one runaway compilation cannot degrade everyone else's builds.
+
+## Union filesystems and image layers
+
+A container needs a filesystem containing its application, libraries and configuration. Shipping a full disk image for every application would be wasteful, so container images are built as a stack of layers. Each layer is a tar archive of filesystem changes: files added, modified or deleted relative to the layer below. A union filesystem, most commonly OverlayFS in modern Linux, mounts those layers together into a single merged view. Lower layers are read-only and shared; a thin writable layer on top receives the container's changes at runtime, using copy-on-write so that modifying a file copies it up first and leaves the shared original untouched.
+
+Layering gives three practical benefits. First, sharing: fifty containers based on the same Python or Node base image store that base once on disk and in memory page cache. Second, distribution efficiency: registries transfer layers by content hash, so pushing a new version of an application uploads only the layers that changed, and pulling it onto a machine that already has the base downloads only the difference. Third, build caching: a Dockerfile instruction whose inputs have not changed reuses the existing layer, which is why ordering instructions from least to most frequently changing, dependencies before source code, makes builds dramatically faster.
+
+Layers also carry risks. A secret copied into an early layer remains in the image history even if a later layer deletes the file, because the earlier layer still contains it; anyone who can pull the image can extract it. Multi-stage builds, which compile in one image and copy only the artefact into a small final image, reduce both size and attack surface. And because the writable layer is ephemeral, data that must survive the container belongs in a volume or external storage, a rule that surprises every newcomer exactly once.
+
+<CompareTable head={['Aspect', 'Container', 'Virtual machine']} rows={[['Kernel', 'Shares the host Linux kernel', 'Runs its own guest kernel'], ['Start time', 'Milliseconds to seconds', 'Seconds to minutes'], ['Image size', 'Megabytes to a few gigabytes', 'Gigabytes, a full operating system'], ['Isolation', 'Namespaces, cgroups, capability and syscall filtering', 'Hardware virtualisation boundary'], ['Density', 'Hundreds per host are common', 'Far fewer per host'], ['Operating systems', 'Linux containers need a Linux kernel', 'Any guest OS the hypervisor supports']]} />
+
+## Images, registries and the OCI standards
+
+An image is more than its layers. Its configuration records the entrypoint and command, environment variables, exposed ports, working directory, user and the layer hashes, all identified by a content digest. A tag such as latest or 1.4.2 is a mutable human label pointing at a digest; a digest is immutable and verifiable, which is why serious deployment pipelines pin images by digest and sign them, so what was tested is provably what runs.
+
+The Open Container Initiative standardises three things: the image specification, describing the manifest and configuration formats; the runtime specification, describing how a runtime creates a container from a filesystem bundle, including namespaces, cgroups, capabilities and mounts; and the distribution specification, describing how registries serve images over HTTP. Because of that standardisation, an image built with Docker or BuildKit runs under containerd, Podman or CRI-O, and Kubernetes can use any compliant runtime through its Container Runtime Interface. Registries, from Docker Hub to cloud and self-hosted ones, are content-addressed stores: pull by name and tag, verify by digest.
+
+## What actually happens when a container starts
+
+<StepList steps={[{title: 'Resolve and pull', body: 'The client asks the registry for the image manifest and downloads any layers not already present, verifying each by digest.'}, {title: 'Prepare the filesystem', body: 'The runtime unpacks layers and mounts them with OverlayFS, adding a fresh writable layer and any requested volumes.'}, {title: 'Create namespaces and cgroups', body: 'A new process is cloned into fresh PID, network, mount, UTS, IPC and user namespaces, and placed in a cgroup with the requested limits.'}, {title: 'Apply restrictions', body: 'Capabilities are dropped to a small set, a seccomp profile filters system calls, and mandatory access control such as AppArmor or SELinux is applied.'}, {title: 'Execute the entrypoint', body: 'The application starts as PID 1 inside the container, with its own network interface, hostname and filesystem view.'}]} />
+
+Notice what is absent: no firmware, no bootloader, no kernel boot, no init system starting dozens of services. That absence is the entire performance story. It is also why containers assume a single main process and why logging, health checking and restart policy are handled by the platform around the container rather than inside it.
+
+## Security: strong tools, honest limits
+
+Container security is defence in depth around a shared kernel. Linux capabilities split the powers of root into fine-grained pieces, so a container can be denied the ability to load kernel modules, change the system clock or administer networking, even if it runs as user 0 inside. Seccomp filters restrict which system calls a process may make, shrinking the kernel surface it can reach. AppArmor and SELinux confine file and network access by policy. User namespaces and rootless runtimes mean a container escape lands as an unprivileged host user rather than as host root. Read-only root filesystems, dropped capabilities, non-root users and minimal base images, down to distroless images with no shell at all, all reduce what an attacker can do with a foothold.
+
+The honest limit remains the shared kernel. A kernel vulnerability reachable from inside a container can compromise the host and every neighbour, and the history of container escapes, from runc flaws to kernel privilege escalations, shows this is not theoretical. For hostile multi-tenancy, where untrusted customers run arbitrary code, providers add a stronger boundary: micro-virtual machines such as Firecracker, or sandboxed runtimes such as gVisor that intercept system calls in user space, trading some performance for a hardware or near-hardware boundary. A sensible rule is to match the boundary to the trust: containers for your own services, stronger isolation for strangers' code.
+
+Supply-chain security is the other half. Images should be scanned for known vulnerabilities, built reproducibly where possible, signed, and admitted to production only if they come from an approved pipeline. A platform team in São Paulo that pins digests, verifies signatures and scans nightly will catch the compromised dependency before it runs, which no amount of namespace isolation can do after the fact.
+
+<PullQuote cite="The container bargain">
+Containers trade the strong, expensive boundary of a virtual machine for speed, density and portability, and then rebuild safety with capabilities, syscall filters, user namespaces and disciplined images.
+</PullQuote>
+
+## Orchestration: from one container to a fleet
+
+Running one container is easy; running ten thousand across a fleet, keeping them healthy, connected and updated, is orchestration. Kubernetes, which grew out of Google's experience with Borg, is the dominant system. It treats containers as pods, the smallest deployable unit, schedules them onto nodes according to resource requests, restarts failures, rolls out new versions gradually, and provides service discovery and load balancing so callers find healthy instances by name. Resource requests and limits in Kubernetes map directly onto the cgroup controls described earlier, which is why understanding cgroups is prerequisite to setting them well: requests drive scheduling, limits drive throttling and out-of-memory kills.
+
+Not every workload needs that machinery. A single server running Docker Compose serves many small businesses well, and managed container services on cloud platforms remove node management entirely. The container image is the portable unit in all cases; the orchestrator is a choice about scale and operational appetite.
+
+## Why containers won, and what to remember
+
+Containers won because they standardised the boundary between application and infrastructure. Developers package the exact user-space their software needs; operators run a uniform unit with predictable limits; platforms schedule, restart and observe that unit at scale. The kernel features underneath, namespaces for view, cgroups for share, union filesystems for layered packaging, are individually modest and collectively transformative.
+
+Remember the model and the behaviour follows. A container is a process, so it shares the kernel, starts instantly and must be given limits. Its filesystem is layers, so secrets baked in persist and writable state is ephemeral. Its isolation is a partition, not a separate machine, so untrusted code deserves a stronger boundary. Hold those three ideas and Docker stops being a black box and becomes what it really is: a well-engineered set of views, limits and layers around an ordinary process.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [CSS Grid and Flexbox Generator](https://meridianparagon.com/css-grid-flexbox-generator) — build responsive layout CSS visually and copy the code.
+- [Box Shadow Generator](https://meridianparagon.com/box-shadow-generator) — design layered CSS shadows with live preview.
+- [Glassmorphism Generator](https://meridianparagon.com/glassmorphism-generator) — create frosted-glass UI effects and export the CSS.
+- [Tailwind Color Shades](https://meridianparagon.com/tailwind-color-shades) — generate a full shade scale from a single brand colour.
+- [Color Picker](https://meridianparagon.com/color-picker) — pick colours and convert between HEX, RGB and HSL.
+</ToolBox>
+
+## Sources and further reading
+
+- Open Container Initiative, Image Specification, Runtime Specification and Distribution Specification, Linux Foundation.
+- Linux kernel documentation, Namespaces, Control Group v2 and OverlayFS.
+- Michael Kerrisk, The Linux Programming Interface, No Starch Press, chapters on namespaces and cgroups.
+- Liz Rice, Container Security, O'Reilly Media.
+- Jérôme Petazzoni, Understanding Docker internals, and the Docker and containerd documentation.
+- Kubernetes documentation, Pods, Resource Management for Pods and Containers, and the Container Runtime Interface.

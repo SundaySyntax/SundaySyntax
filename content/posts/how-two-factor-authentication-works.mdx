@@ -1,0 +1,95 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Two-Factor Authentication Works: TOTP, Passkeys and Phishing Resistance
+
+A password is a single secret, and single secrets fail in predictable ways. People reuse them across sites, so one breached forum unlocks a bank account. Attackers guess them, phish them with convincing fake login pages, or buy them by the million from data breaches and test them automatically in credential-stuffing attacks. Two-factor authentication, usually shortened to 2FA and more generally called multi-factor authentication or MFA, answers that fragility with a simple demand: prove who you are in two independent ways, so stealing one proof is not enough. A nurse in Manila signing in to a hospital roster, a finance officer in Frankfurt approving payments, and a student in Accra opening university email all rely on the same idea, even though the technology under their prompts differs enormously.
+
+Not all second factors are equal. A code sent by text message, a six-digit code from an authenticator app, a push notification you approve, and a passkey bound to your device by public-key cryptography sit on a ladder of security, usability and phishing resistance. This article climbs that ladder: what counts as a factor, how SMS, time-based codes and push approvals work and where they break, how WebAuthn and passkeys remove the shared secret entirely, and how recovery and rollout decide whether the system protects people or locks them out.
+
+<StatRow stats={[{value: '3', label: 'classic factor categories: know, have and are'}, {value: '30s', label: 'typical validity window of a TOTP code'}, {value: '2011', label: 'year RFC 6238 standardised time-based one-time passwords'}, {value: '0', label: 'shared secrets stored on the server by a passkey login'}]} />
+
+## What counts as a factor
+
+Authentication factors fall into three classic categories. Something you know is a password, PIN or answer to a question. Something you have is a phone, a hardware security key, a smart card or an authenticator app holding a secret. Something you are is a biometric trait, such as a fingerprint or face, usually used to unlock a device or key rather than sent to a server. Two-factor authentication means combining two different categories. A password plus a security question is not two-factor, because both are things you know; a password plus a code from your phone is, because knowledge is paired with possession.
+
+The independence matters as much as the count. If the second factor can be obtained with only the first, or both live in the same place and fall together, the protection collapses. Malware on a phone that reads both the password typed into a browser and the codes in an authenticator app weakens the separation, which is one reason hardware keys and device-bound passkeys, where the secret never leaves secure hardware, sit at the strong end of the spectrum. Contextual signals such as location, device reputation and behaviour add useful risk scoring, but they are not factors in the classic sense, because the user does not present them as proof.
+
+<KeyIdea title="The central idea">
+Two-factor authentication requires two independent categories of proof, so a stolen password alone cannot open the account. The strength of the system depends on how independent, and how unphishable, the second proof really is.
+</KeyIdea>
+
+## SMS codes: universal, and the weakest rung
+
+The most familiar second factor is a one-time code sent by SMS or voice call. After entering a password, the user receives a short numeric code and types it back, proving control of the phone number on file. Its virtues are reach and familiarity: nearly every phone on Earth can receive a text, with no app to install and no enrolment ceremony beyond registering a number. For a rural cooperative bank whose customers use basic phones, that reach is decisive.
+
+Its weaknesses are structural. The code proves control of a phone number, not possession of a device, and phone numbers can be taken over. In a SIM-swap attack, a criminal convinces or bribes a carrier employee to move the victim's number to a new SIM, after which the attacker's phone receives the codes. Messages can be intercepted through weaknesses in the SS7 signalling network that underpins global telephony, read by malware, or simply seen on a lock screen. And because the code is a bearer secret the user types wherever asked, it is phishable: a fake login page asks for password and code, relays both to the real site within seconds, and the attacker is in. For these reasons, the United States National Institute of Standards and Technology, in its digital identity guidelines, restricts SMS as an authenticator and requires risk checks around it. SMS 2FA is far better than a password alone, and it stops bulk credential stuffing cold, but it should be a floor, not a destination, especially for email, banking and administrator accounts.
+
+## HOTP and TOTP: codes computed from a shared secret
+
+Authenticator apps, from Google Authenticator to the many compatible alternatives, use a smarter design standardised by the Initiative for Open Authentication. HOTP, specified in RFC 4226 in 2005, is a counter-based one-time password. During enrolment the server generates a random secret and shares it with the app, usually as a QR code. Both sides then compute codes from the secret and a counter that increments with each use, using HMAC-SHA-1 and extracting a six to eight digit number from the result. The server accepts the code only for the expected counter values, so each code works once.
+
+TOTP, specified in RFC 6238 in 2011, replaces the counter with time. The counter becomes the number of thirty-second intervals since the Unix epoch, so the app and server independently compute the same code for the current half minute, with the server typically accepting the neighbouring windows to tolerate clock drift. No network is needed; an engineer on a flight from Toronto to Amsterdam can generate codes offline. The secret never travels after enrolment, and codes expire quickly, which limits replay.
+
+TOTP's limits follow from its design. It is still a shared secret: the server stores a copy, so a server breach can expose the seeds for every user, and enrolment QR codes photographed or backed up insecurely clone the factor. It is still phishable in real time, because the user will type a valid code into a convincing fake page and the attacker can relay it within its thirty-second life. And it depends on the phone's clock and on the user keeping the app through phone upgrades, which makes backup and transfer design crucial. Even so, TOTP is a large step above SMS: no carrier to social-engineer, no message to intercept, and no dependence on mobile coverage.
+
+<StepList steps={[{title: 'Enrol', body: 'The server generates a random secret and shows it as a QR code; the authenticator app stores it, ideally in protected storage.'}, {title: 'Compute', body: 'App and server each calculate HMAC of the secret with the current thirty-second time step and derive a six-digit code.'}, {title: 'Present', body: 'The user types the code after the password; the server checks it against the current and adjacent time windows.'}, {title: 'Expire', body: 'The code becomes useless within about a minute and cannot be replayed, so an intercepted code has almost no value.'}]} />
+
+## Push approvals and number matching
+
+Push-based MFA replaces typing with tapping. The service sends a notification to a registered app, and the user approves or denies the sign-in, often after unlocking the phone with a fingerprint or face. This is friendlier than codes and binds approval to a specific registered device, with the app typically holding a private key and signing its response. Banks and large employers favour it because completion rates are high.
+
+Its characteristic failure is fatigue. An attacker who already has the password triggers repeated prompts at 2 a.m. until a tired user taps approve to make them stop, a technique used in real intrusions against large companies. Defences include number matching, where the login screen shows a number and the user must select or type the same number in the app, proving they are looking at the genuine attempt; showing context such as location and application; rate-limiting prompts; and making deny, with an option to report fraud, as easy as approve. Push with number matching is strong against casual phishing and fatigue, though a determined real-time phish can still walk a user through approving the attacker's session, which is why the industry is moving to cryptography that cannot be relayed at all.
+
+<CompareTable head={['Method', 'Proves', 'Phishing resistance', 'Main weakness']} rows={[['SMS code', 'Control of a phone number', 'Low, code can be relayed', 'SIM swap and interception'], ['TOTP app', 'Possession of a shared secret', 'Low, code can be relayed in its window', 'Phishing and seed theft'], ['Push approval', 'Possession of a registered device', 'Medium, better with number matching', 'Prompt fatigue and social engineering'], ['Hardware security key', 'Possession of a private key in hardware', 'High, bound to the real site origin', 'Loss, cost and connector variety'], ['Passkey', 'Possession of a private key, unlocked biometrically', 'High, bound to the real site origin', 'Account recovery and ecosystem sync']]} />
+
+## WebAuthn and passkeys: removing the shared secret
+
+WebAuthn, standardised by the World Wide Web Consortium and the FIDO Alliance, changes the model from shared secrets to public-key cryptography. During registration, the authenticator, which may be a hardware security key, a phone or a laptop's secure enclave, generates a fresh key pair for that one site. The private key never leaves the authenticator; the server stores only the public key. During sign-in, the server sends a random challenge, the browser passes it to the authenticator together with the site's origin, the user confirms with a touch, PIN or biometric, and the authenticator signs the challenge. The server verifies the signature with the stored public key.
+
+Two properties make this phishing-resistant. First, there is no secret to type, copy or relay; a signature over one challenge is useless for another. Second, the credential is bound to the origin, the exact domain, so a lookalike site cannot obtain a signature valid for the real one; the authenticator simply has no credential for the fake domain and the browser will not offer the real one. A finance manager in Wellington who would have typed a TOTP code into a flawless fake page is protected here not by vigilance but by mathematics. Server breaches also change character: a stolen database of public keys lets an attacker verify signatures, not create them.
+
+Passkeys are the consumer-friendly form of this technology. A passkey is a WebAuthn credential that can sync, encrypted, through the user's platform account, such as Apple, Google or Microsoft, so it appears on their phone, tablet and laptop, and can be used on another device by scanning a QR code and confirming on the phone. Sync solves the historic usability problem of device-bound keys, at the cost of tying security partly to the platform account and its recovery. Organisations that need the strongest guarantee can require device-bound, non-syncable credentials on hardware keys for administrators, while offering synced passkeys to everyone else. Either way, the password can eventually disappear, because the passkey combines possession of the key with a biometric or PIN unlock, covering two factors in one gesture.
+
+<Callout title="Why origin binding ends phishing" tone="green">
+Codes fail against phishing because the user carries the secret to whichever page asks. WebAuthn credentials are created for one exact domain and only sign for that domain, so a fake site receives nothing it can replay.
+</Callout>
+
+## Recovery: where strong systems are undermined
+
+Every MFA system must answer what happens when the phone is lost, the key is left in another country, or the authenticator app is deleted. Recovery is where attackers concentrate, because a weak reset path bypasses a strong login. Backup codes, generated at enrolment and stored by the user, are a common answer; they must be single-use, stored hashed on the server, and treated like passwords. Registering two hardware keys, one carried and one kept safely at home, is the standard advice for high-value accounts. Help-desk resets deserve particular care: identity proofing for a reset should be at least as strong as the factor being replaced, with waiting periods, notifications to existing contact points and manager approval for privileged accounts, because social-engineering a support agent is often easier than defeating cryptography.
+
+Passkey sync shifts recovery to the platform account, which makes protecting that account, and understanding its recovery flow, part of the security model. Services should also notify users when a new factor is added, show active sessions, and let users revoke devices, so a compromise is visible and reversible. A university in Cape Town rolling out MFA to tens of thousands of students, for instance, will succeed or fail less on the cryptography than on enrolment support, spare keys, clear recovery instructions in the languages students actually speak, and a help desk trained to resist plausible stories.
+
+## Rolling out MFA without locking out the world
+
+Good rollout is phased and measured. Start with the accounts whose compromise hurts most: administrators, finance, email and remote access. Offer the strongest method each population can actually use, passkeys and hardware keys where possible, TOTP as a widely compatible alternative, SMS only where nothing else reaches. Enrol during a calm moment with clear guidance, require confirmation that the factor works before enforcing it, and provide a short grace period with escalating reminders rather than a sudden lockout. Monitor enrolment rates, failure rates and help-desk tickets by method, and treat a spike in resets as a design signal, not user error.
+
+Accessibility and equity belong in the design, not as afterthoughts. Some users have no smartphone, some share devices, some cannot use fingerprint readers, and some work in places where phones are prohibited and hardware keys are the only option. Offering several strong methods, and testing enrolment with the people who will use it, prevents security from becoming exclusion. International organisations should also remember that SMS delivery, carrier practices and SIM-swap risk vary sharply by country, another reason to prefer app-based or cryptographic factors wherever feasible.
+
+<PullQuote cite="The direction of travel">
+Each generation of second factor removes a human-carried secret: from a texted code, to a computed code, to a tap, to a signature the user never sees and a phisher cannot relay.
+</PullQuote>
+
+## Choosing and using a second factor well
+
+For individuals, the practical order is clear. Turn on MFA everywhere it is offered, starting with email, because email resets everything else. Prefer a passkey or hardware security key, then an authenticator app, then SMS rather than nothing. Save backup codes somewhere safe and offline, register a second key for important accounts, and be suspicious of any prompt you did not initiate; deny it and check the account. For organisations, require phishing-resistant MFA for privileged and remote access, use number matching where push remains, protect recovery as fiercely as login, and measure enrolment until it is complete rather than announced.
+
+Two-factor authentication works because it changes the attacker's problem from stealing one reusable secret to defeating two independent proofs, ideally one of which cannot be phished, copied or replayed. Passwords will linger for years, but the centre of gravity has moved: from what you know, typed into any page that asks, to what you hold, signing only for the real site. That is a better foundation for every account that matters.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Dynamic QR Code Generator](https://meridianparagon.com/dynamic-qr) — create editable QR codes for enrolment links and guides.
+- [Blur Face in Photo](https://meridianparagon.com/blur-face) — obscure faces in screenshots before sharing them.
+- [Contrast Checker](https://meridianparagon.com/contrast-checker) — verify login and enrolment screens meet accessibility contrast ratios.
+- [Camera Test](https://meridianparagon.com/camera-test) — check a webcam works before QR-based sign-in or verification.
+- [Mic Test](https://meridianparagon.com/mic-test) — test microphone input for voice verification calls.
+</ToolBox>
+
+## Sources and further reading
+
+- RFC 4226, HOTP: An HMAC-Based One-Time Password Algorithm, Internet Engineering Task Force, 2005.
+- RFC 6238, TOTP: Time-Based One-Time Password Algorithm, Internet Engineering Task Force, 2011.
+- NIST SP 800-63B, Digital Identity Guidelines: Authentication and Lifecycle Management, National Institute of Standards and Technology.
+- W3C, Web Authentication: An API for accessing Public Key Credentials, Level 2 and Level 3.
+- FIDO Alliance, Passkeys and FIDO2 specifications and deployment guidance.
+- CISA, Implementing Phishing-Resistant MFA, Cybersecurity and Infrastructure Security Agency guidance.

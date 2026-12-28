@@ -1,0 +1,115 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Computer Vision Works: Convolutions, Features and Seeing Machines
+
+When a radiologist in Seoul scrolls through a chest scan, a traffic engineer in Nairobi watches a junction camera count buses, or a farmer in Punjab photographs a yellowing wheat leaf to ask what disease it carries, each of them is doing something a computer finds astonishingly hard: looking at a picture and knowing what is in it. Human vision feels effortless because evolution spent hundreds of millions of years refining it, and because your brain hides the work. A machine receives no picture at all. It receives numbers, millions of them, arranged in a grid, and from those numbers alone it must reconstruct edges, textures, shapes, objects and finally meaning. Computer vision is the discipline of building that reconstruction, and over the past decade it has moved from a research curiosity to the quiet engine inside phone cameras, factory inspection lines, medical scanners, warehouse robots and self-driving cars.
+
+The modern approach is not to write rules describing what a cat or a pedestrian looks like. It is to build a system with millions of adjustable parameters, show it millions of labelled examples, and let optimisation discover the visual features that work. Understanding how that succeeds, and where it fails, requires following an image through the machinery: pixels first, then convolutions, then features, then decisions.
+
+<StatRow stats={[{value: '2012', label: 'year AlexNet won ImageNet and ignited the deep learning era in vision'}, {value: '14M+', label: 'labelled images in ImageNet, the dataset that benchmarked a generation'}, {value: '3', label: 'numbers per pixel in a standard colour image: red, green and blue'}, {value: '16×16', label: 'typical patch size a Vision Transformer cuts an image into'}]} />
+
+## An image is a grid of numbers
+
+A digital photograph is a rectangular array of pixels, and each pixel is usually three numbers between 0 and 255 recording how much red, green and blue light fell on that point of the sensor. A modest 12-megapixel phone photo is therefore about 36 million numbers. Nothing in that array says "bus" or "face" or "crack in the bridge". Worse, the numbers are fragile: shift the camera one centimetre, wait for a cloud, or let the subject turn her head, and nearly every number changes even though the scene is the same. This gap between raw pixel values and stable meaning is called the semantic gap, and closing it is the whole problem.
+
+Consider two photographs of the same red bus in Lisbon, one at noon and one at dusk. Pixel by pixel they are wildly different; the dusk image is darker, bluer and noisier. A human sees the same bus instantly because human vision does not compare pixels, it extracts structure: long straight edges, a rectangular silhouette, windows in a row, wheels at the corners. A vision system must learn to extract the same kind of structure, building representations that stay stable while lighting, pose, scale and background change around them. Every technique in this article, from hand-designed filters to transformers, is a different strategy for building that stability.
+
+<KeyIdea title="The central idea">
+Vision is the art of turning fragile pixel numbers into stable features. Good systems build a hierarchy: edges become textures, textures become parts, parts become objects, and objects become meaning.
+</KeyIdea>
+
+## Convolution: sliding a small pattern detector
+
+The workhorse operation of classical and deep vision alike is convolution. Take a small grid of weights, typically 3 by 3, called a kernel or filter. Slide it across the image one pixel at a time. At each position, multiply the kernel weights by the pixel values beneath them and add everything up. The result is a new grid, a feature map, whose value at each position says how strongly the local patch matches the pattern the kernel encodes. A kernel with positive weights on the left and negative weights on the right responds strongly at vertical edges and stays quiet in flat regions. A kernel that is positive in the centre and negative around it responds to blobs and spots. Rotate the pattern and you detect edges at other orientations.
+
+Before deep learning, researchers designed these kernels by hand. Edge detectors such as Sobel and Canny, texture descriptors, and features such as SIFT, which finds distinctive keypoints that survive scaling and rotation, powered everything from panorama stitching to early face detection. The Viola-Jones detector of 2001, built from simple rectangular contrast features evaluated at extraordinary speed, is what put a green box around faces in compact cameras. Hand-designed features worked, but they plateaued: nobody could hand-craft a filter bank that captures the difference between a husky and a wolf, or between healthy and diseased retina tissue.
+
+The convolutional neural network, or CNN, kept the sliding-window idea and made the kernels learnable. Instead of an engineer choosing the weights, the network starts with random kernels and adjusts them by gradient descent so that the final answer improves. Trained on enough images, the first layer reliably learns edge and colour-contrast detectors very much like those in the human visual cortex. Deeper layers combine those responses into corners, textures and repeating patterns, then into object parts such as eyes, wheels and window frames, and finally into whole objects. Nobody programmed any of this; it emerges because hierarchical features are the efficient way to explain images.
+
+## Inside a CNN: stride, padding, pooling and receptive fields
+
+A few mechanical choices shape every CNN. The stride is how many pixels the kernel jumps between positions; a stride of two halves the size of the feature map and the computation. Padding adds a border of zeros so that edge pixels are treated fairly and the map size can be preserved. After each convolution, a non-linear activation, most commonly ReLU, which simply replaces negative values with zero, allows the network to represent far more than a linear filter bank ever could. Without non-linearity, stacking a hundred convolution layers would collapse into a single equivalent filter.
+
+Pooling compresses feature maps by summarising small neighbourhoods, traditionally by taking the maximum value in each 2 by 2 block. Max pooling gives a measure of translation invariance: if the strongest edge response moves by one pixel, the pooled value often stays the same, so the network becomes tolerant of small shifts. The price is spatial precision, which later architectures learned to recover when the task demanded it. Modern networks often replace pooling with strided convolutions and let the learning decide how to downsample, but the purpose is unchanged: shrink the spatial grid while growing the number of feature channels, trading "where exactly" for "what, roughly where".
+
+Each unit in a deep layer effectively looks at a patch of the original image called its receptive field. Early layers see tiny patches and detect edges; by the final layers a single unit may see most of the image and respond to a whole object. This growing field of view is exactly the hierarchy the semantic gap demands, and it is why depth matters: a shallow network literally cannot see enough context to distinguish a close-up of fur from a distant forest.
+
+<StepList steps={[{title: 'Pixels in', body: 'The image enters as a grid of red, green and blue values, normalised so the network sees consistent ranges.'}, {title: 'Convolve and activate', body: 'Learned 3 by 3 kernels slide across the image; ReLU keeps positive responses and zeroes the rest, producing feature maps.'}, {title: 'Downsample', body: 'Pooling or strided convolution shrinks the spatial grid while channels multiply, building shift tolerance and context.'}, {title: 'Stack the hierarchy', body: 'Deeper layers combine edges into textures, parts and objects, each unit seeing a wider receptive field.'}, {title: 'Decide', body: 'A final head turns features into class scores, bounding boxes, masks or embeddings, depending on the task.'}]} />
+
+## The ImageNet moment and the architecture race
+
+CNNs existed since the 1980s, when Yann LeCun's LeNet read handwritten digits on bank cheques, but they were limited by data and compute. Both constraints broke around 2012. ImageNet, assembled under Fei-Fei Li's leadership, offered over a million labelled training images across a thousand categories, and graphics processors made training deep networks practical. AlexNet, by Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, won the 2012 ImageNet challenge by a margin so large that the field reorganised around deep learning within a year. Error rates that had improved by a point or two annually suddenly halved.
+
+The decade that followed was an architecture race, each winner fixing a bottleneck. VGG showed that depth with small 3 by 3 kernels beats shallow width. GoogLeNet introduced Inception modules that look at several scales at once. ResNet, from Microsoft Research in 2015, solved the vanishing-gradient problem with skip connections that let layers learn a correction to their input rather than a whole new representation, making networks of a hundred layers or more trainable; residual connections remain in nearly every modern architecture. EfficientNet then searched systematically for the right balance of depth, width and input resolution, and MobileNet used depthwise separable convolutions to run respectably on a phone. The lesson of the race is that architecture is a set of priors about images, and the best priors encode locality, hierarchy and scale.
+
+<Callout title="Why convolution fits images" tone="green">
+Convolution bakes in two truths about photographs: nearby pixels are related, and a useful pattern, an eye, a wheel, a letter, can appear anywhere. Weight sharing means the same detector scans the whole image, so the network learns each pattern once instead of once per position.
+</Callout>
+
+## Beyond classification: detection, segmentation and pose
+
+Classification answers "what is in this image", but most real systems need "where". Object detection draws a bounding box around every instance and labels it: the pedestrians, cyclists and traffic lights a delivery robot in Rotterdam must avoid. Early detectors such as R-CNN proposed candidate regions and classified each one; the YOLO family reframed detection as a single regression problem, predicting boxes and classes in one forward pass fast enough for live video; DETR later cast detection as set prediction with a transformer, removing hand-tuned anchor boxes and non-maximum suppression. Every detector balances the same trade-off between speed and accuracy, and the right point depends on whether the camera watches a warehouse shelf or a motorway.
+
+Segmentation goes further and labels every pixel. Semantic segmentation paints all road pixels one colour and all sky pixels another, without separating individual cars. Instance segmentation separates each car into its own mask, which a quality inspector in a factory in Penang needs when counting defective bottles, and panoptic segmentation unifies both views. Architectures such as U-Net, designed for biomedical imaging, recover fine spatial detail by skip-connecting early high-resolution features to late semantic ones, which is why a model can outline a tumour boundary rather than merely flag the scan. Pose estimation, depth estimation, optical flow and image captioning all reuse the same feature backbone with different heads; the backbone learns to see, and each head learns what to say about it.
+
+<CompareTable head={['Task', 'Question it answers', 'Typical output']} rows={[['Classification', 'What is the main subject?', 'One label with a confidence score'], ['Object detection', 'Where is each object?', 'Bounding boxes with labels'], ['Semantic segmentation', 'What class is each pixel?', 'A label for every pixel'], ['Instance segmentation', 'Which pixels belong to each object?', 'A separate mask per object'], ['Pose estimation', 'Where are the joints?', 'Keypoints for people or objects'], ['Embedding', 'What does this resemble?', 'A vector for search and matching']]} />
+
+## Transformers learn to look: the Vision Transformer
+
+In 2020 the Vision Transformer, or ViT, challenged the CNN's dominance by importing the architecture that had conquered language. ViT cuts the image into patches, commonly 16 by 16 pixels, flattens each patch into a vector, adds a position embedding so the model knows where each patch came from, and feeds the sequence into a standard transformer encoder. Self-attention lets every patch weigh every other patch, so the model can relate a wheel at the bottom left to a window at the top right in a single layer, something a CNN achieves only after many layers of growing receptive fields.
+
+The catch is that ViT discards convolution's built-in priors. It does not know that nearby pixels matter or that patterns repeat across positions, so it must learn those truths from data, and it needs a great deal of data to do so. Trained on hundreds of millions of images, ViT and its descendants match or beat CNNs; trained on a small dataset, a CNN usually wins. Hybrid designs split the difference, using convolutional stems to extract local features and attention for global reasoning, and modern CNNs such as ConvNeXt have borrowed transformer training recipes to close the gap from the other side. The practical frontier is less a war than a merger, and the same backbones now serve detection, segmentation and multimodal models that connect images to text.
+
+<PullQuote cite="The modern view of vision architectures">
+Convolution tells the model that images are local and repetitive; attention lets it discover long-range relationships for itself. The best systems increasingly use both, and let data arbitrate.
+</PullQuote>
+
+## Data is the real engine
+
+Architectures get the headlines, but datasets decide what a model can know. ImageNet's thousand categories, COCO's everyday scenes with boxes and masks, and medical, satellite and industrial datasets each define a visual world. A model trained on daylight motorway footage from California will stumble on monsoon streets in Dhaka, not because its mathematics failed but because its experience never included rickshaws, flooded lanes or that quality of light. Labelling is also labour: millions of boxes and masks were drawn by human annotators, often women working in annotation centres across Asia and Africa, whose judgement about ambiguous cases becomes the model's ground truth. Self-supervised learning now reduces that dependence by training on unlabelled images, predicting masked patches or matching augmented views of the same photo, so representations can be learned from the open web's billions of images and fine-tuned with far fewer labels.
+
+Augmentation stretches data further. Random crops, flips, colour jitter and mixup teach invariance the dataset alone does not contain, effectively telling the model which changes should not change the answer. The discipline of splitting data honestly matters just as much: if near-duplicate frames from the same hospital patient or the same street appear in both training and test sets, reported accuracy flatters the model and deployment exposes the lie.
+
+## Bias, brittleness and the limits of seeing
+
+Vision systems inherit the blind spots of their data and objectives. Face recognition systems have repeatedly shown higher error rates for women and for darker skin tones when training sets over-represent other groups, a failure documented in landmark audits such as Gender Shades and one that matters when the system gates a phone, a border or a job interview. Image captioning models have described kitchens as women's domain because their training captions did. These are not glitches; they are the model faithfully learning the statistics it was fed, which is why dataset composition and subgroup evaluation are engineering requirements, not public-relations extras.
+
+Models are also brittle in ways humans are not. Adversarial examples, images perturbed by noise invisible to a person, can flip a confident classification, because the model leans on texture cues and high-frequency patterns that correlate with labels without meaning them. Show a CNN a line drawing or a silhouette and performance collapses, while a child recognises the object at once; the network learned what photographs of things look like, not what things are. Distribution shift is the everyday version of the same problem: a defect detector trained under one factory's lighting, a crop-disease model trained on one region's leaves, a document reader meeting a new script. Robust deployment therefore means monitoring inputs, measuring performance per subgroup and per site, keeping a human in the loop where errors are costly, and treating a model's confidence score as a hint rather than a probability carved in stone.
+
+<Callout title="Confidence is not certainty" tone="orange">
+A classifier that reports 99 percent confidence is reporting the shape of its training statistics, not a guarantee about your image. On unfamiliar inputs, deep networks are often confidently wrong, so safety-critical systems need calibration, abstention and human review.
+</Callout>
+
+## Where seeing machines earn their keep
+
+The applications now span every sector. In medicine, models triage retinal scans for diabetic eye disease, flag suspicious regions in mammograms for a second look, and segment organs so radiotherapy can spare healthy tissue; the best deployments augment clinicians rather than replace them, because the model sees patterns while the doctor sees the patient. In agriculture, phone photos identify leaf disease, drones estimate stand counts and irrigation stress, and sorting lines grade fruit by size and blemish faster than any hand. In industry, cameras inspect welds, read gauges, count inventory and guide robot arms to grasp parts they have never seen in exactly that pose. In transport, vision reads number plates, counts traffic, warns of lane drift and, fused with lidar and radar, perceives the road for driver-assistance systems. On your phone, the same machinery unlocks the device with your face, separates you from the background on a video call, searches your photo library by content, and turns a snapshot of a menu in Osaka into text you can read.
+
+Each success shares a pattern: a narrow, well-defined visual task, abundant representative data, measurable error costs and a workflow that routes uncertain cases to people. The failures share the opposite pattern: open-ended judgement, shifting conditions, unrepresentative data and automation of decisions whose errors fall on those least represented in the training set.
+
+<KeyIdea title="The honest summary">
+Computer vision works by learning hierarchical features from data, first with convolutions, now increasingly with attention. It is superb at pattern recognition inside the world it trained on, and unreliable outside it, which is why data, evaluation and human oversight matter as much as architecture.
+</KeyIdea>
+
+## What to learn next
+
+If you want to build with vision rather than merely admire it, start by training a small CNN on a public dataset and watching its first-layer filters turn into edge detectors; that single experiment teaches more than a chapter of theory. Then fine-tune a pretrained backbone on your own images, measure errors by subgroup and condition rather than in aggregate, and try a Vision Transformer on the same task to feel the data-versus-priors trade-off yourself. The seeing machines are not magic and they are not eyes. They are statistics with excellent inductive biases, and understanding those biases is how you use them well.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Background Remover](https://meridianparagon.com/background-remover) — cut a subject out of its photo, the everyday face of segmentation.
+- [Image Cropper](https://meridianparagon.com/image-cropper) — crop a photo to the region that matters before you share or analyse it.
+- [Collage Maker](https://meridianparagon.com/collage-maker) — combine several images into one grid, like a dataset contact sheet.
+- [Add Border to Image](https://meridianparagon.com/add-border-to-image) — pad an image with a clean border, the friendly cousin of CNN padding.
+- [Colorize Photo](https://meridianparagon.com/colorize-photo) — add plausible colour to a black-and-white photo with a learned model.
+</ToolBox>
+
+## Sources and further reading
+
+- Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, ImageNet Classification with Deep Convolutional Neural Networks, NeurIPS, 2012.
+- Kaiming He et al., Deep Residual Learning for Image Recognition, CVPR, 2016.
+- Alexey Dosovitskiy et al., An Image Is Worth 16x16 Words: Transformers for Image Recognition at Scale, ICLR, 2021.
+- Joseph Redmon et al., You Only Look Once: Unified, Real-Time Object Detection, CVPR, 2016.
+- Olaf Ronneberger, Philipp Fischer and Thomas Brox, U-Net: Convolutional Networks for Biomedical Image Segmentation, MICCAI, 2015.
+- Joy Buolamwini and Timnit Gebru, Gender Shades: Intersectional Accuracy Disparities in Commercial Gender Classification, FAT, 2018.
+- Richard Szeliski, Computer Vision: Algorithms and Applications, Springer, 2022.
+- Fei-Fei Li et al., ImageNet: A Large-Scale Hierarchical Image Database, CVPR, 2009.

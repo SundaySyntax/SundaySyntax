@@ -432,10 +432,16 @@ export const assignments: Record<string, string[]> = {
   "public-key-infrastructure-explained": ["qr-code-generator", "qr-code-scanner", "barcode-generator", "signature-maker", "sign-pdf"],
   "how-recommendation-systems-work": ["social-media-resizer", "social-media-image-sizes", "social-media-banner-maker", "youtube-thumbnail-downloader", "hashtag-generator"],
   "how-programming-languages-work": ["json-to-typescript", "xml-formatter", "yaml-to-json", "toml-ini-converter", "pastebin"],
+  "how-tcp-works": ["time-zone-converter", "date-difference-calculator", "currency-converter", "angle-converter", "week-number-calculator"],
+  "dynamic-programming-in-depth": ["age-calculator", "bmi-calculator", "discount-calculator", "loan-calculator", "sip-calculator"],
+  "how-containers-work": ["css-grid-flexbox-generator", "box-shadow-generator", "glassmorphism-generator", "tailwind-color-shades", "color-picker"],
+  "how-two-factor-authentication-works": ["dynamic-qr", "blur-face", "contrast-checker", "camera-test", "mic-test"],
+  "how-computer-vision-works": ["background-remover", "image-cropper", "collage-maker", "add-border-to-image", "colorize-photo"],
+  "how-unicode-works": ["bijoy-to-unicode-converter", "bangla-numeral-converter", "unicode-to-bijoy-converter", "fancy-font-generator", "case-converter"],
 };
 
 /** Index into ALL_TOOLS where the next rotation fill should start. */
-export const rotationCursor = 150;
+export const rotationCursor = 180;
 
 export const usedToolSlugs = new Set(Object.values(assignments).flat());
 

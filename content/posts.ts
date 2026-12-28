@@ -29,6 +29,13 @@ import PublicKeyInfrastructureExplained from './posts/public-key-infrastructure-
 import HowRecommendationSystemsWork from './posts/how-recommendation-systems-work.mdx';
 import HowProgrammingLanguagesWork from './posts/how-programming-languages-work.mdx';
 
+import HowTcpWorks from './posts/how-tcp-works.mdx';
+import DynamicProgrammingInDepth from './posts/dynamic-programming-in-depth.mdx';
+import HowContainersWork from './posts/how-containers-work.mdx';
+import HowTwoFactorAuthenticationWorks from './posts/how-two-factor-authentication-works.mdx';
+import HowComputerVisionWorks from './posts/how-computer-vision-works.mdx';
+import HowUnicodeWorks from './posts/how-unicode-works.mdx';
+
 export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
 
 export type Post = {
@@ -288,6 +295,54 @@ export const posts: Post[] = [
     description: 'Syntax, semantics, types and runtimes — why thousands of languages exist and what they share.',
     category: 'Foundations', date: '2027-01-14', readTime: 15, author: 'Sunday Syntax Editors',
     authorInitials: 'SS', image: '/images/how-programming-languages-work.jpg', popular: 95, Content: HowProgrammingLanguagesWork,
+  },
+  {
+    slug: 'how-tcp-works',
+    tags: ['tcp', 'networking', 'congestion control', 'internet'],
+    title: 'How TCP Works: Handshakes, Congestion Control and Reliable Delivery',
+    description: 'Handshakes, acknowledgements and congestion control — how TCP delivers every byte reliably.',
+    category: 'Internet', date: '2027-01-15', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-tcp-works.jpg', popular: 96, Content: HowTcpWorks,
+  },
+  {
+    slug: 'dynamic-programming-in-depth',
+    tags: ['dynamic programming', 'memoization', 'algorithms', 'optimisation'],
+    title: 'Dynamic Programming in Depth: Memoization, Tabulation and Optimal Substructure',
+    description: 'Memoization, tabulation and state design — solving hard problems by remembering answers.',
+    category: 'Algorithms', date: '2027-01-16', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/dynamic-programming-in-depth.jpg', popular: 94, Content: DynamicProgrammingInDepth,
+  },
+  {
+    slug: 'how-containers-work',
+    tags: ['containers', 'docker', 'namespaces', 'cgroups'],
+    title: 'How Containers Work: Namespaces, Cgroups and Docker Under the Hood',
+    description: 'Namespaces, cgroups and layered images — what a container really is under Docker.',
+    category: 'Systems', date: '2027-01-17', readTime: 13, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-containers-work.jpg', popular: 95, Content: HowContainersWork,
+  },
+  {
+    slug: 'how-two-factor-authentication-works',
+    tags: ['two-factor authentication', 'totp', 'passkeys', 'security'],
+    title: 'How Two-Factor Authentication Works: TOTP, Passkeys and Phishing Resistance',
+    description: 'TOTP codes, push approvals and passkeys — the second factor, explained properly.',
+    category: 'Security', date: '2027-01-18', readTime: 12, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-two-factor-authentication-works.jpg', popular: 97, Content: HowTwoFactorAuthenticationWorks,
+  },
+  {
+    slug: 'how-computer-vision-works',
+    tags: ['computer vision', 'convolution', 'cnn', 'machine learning'],
+    title: 'How Computer Vision Works: Convolutions, Features and Seeing Machines',
+    description: 'Convolutions, features and detection — how machines learn to see images.',
+    category: 'Data & AI', date: '2027-01-19', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-computer-vision-works.jpg', popular: 96, Content: HowComputerVisionWorks,
+  },
+  {
+    slug: 'how-unicode-works',
+    tags: ['unicode', 'utf-8', 'encoding', 'text'],
+    title: 'How Unicode Works: Code Points, UTF-8 and Every Character on Earth',
+    description: 'Code points, UTF-8 and grapheme clusters — every character on Earth, in bytes.',
+    category: 'Foundations', date: '2027-01-20', readTime: 13, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-unicode-works.jpg', popular: 93, Content: HowUnicodeWorks,
   },
 ];
 
