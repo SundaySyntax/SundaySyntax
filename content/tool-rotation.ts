@@ -1,5 +1,6 @@
 // MeridianParagon tool rotation.
-// Rule (site owner, 2026-12-27): every post ends with exactly 5 tool links
+// Rule (site owner, 2026-12-27): every post ends with exactly 5 tool links;
+// brand posts 37-46 (2026-12-28) carry exactly 10 tool links each.
 // from https://meridianparagon.com. Tools rotate through the whole
 // catalogue in order, so all tools spread across posts over time instead
 // of the same five repeating. Topic-relevant tools come first in a post;
@@ -400,7 +401,7 @@ export const ALL_TOOLS: MeridianTool[] = [
   { slug: "zakat-calculator", name: "Zakat Calculator", url: "https://meridianparagon.com/zakat-calculator" },
 ];
 
-/** Post slug -> the 5 tool slugs linked at the end of that post. */
+/** Post slug -> tool slugs linked at the end of that post (5; brand posts 10). */
 export const assignments: Record<string, string[]> = {
   "how-computers-store-data": ["binary-hex-text-converter", "unicode-ascii-converter", "base64-encoder", "number-base-converter", "data-size-converter"],
   "how-algorithms-work": ["random-number-generator", "regex-tester", "average-mean-median-mode-calculator", "standard-deviation-calculator", "scientific-calculator"],
@@ -438,10 +439,20 @@ export const assignments: Record<string, string[]> = {
   "how-two-factor-authentication-works": ["dynamic-qr", "blur-face", "contrast-checker", "camera-test", "mic-test"],
   "how-computer-vision-works": ["background-remover", "image-cropper", "collage-maker", "add-border-to-image", "colorize-photo"],
   "how-unicode-works": ["bijoy-to-unicode-converter", "bangla-numeral-converter", "unicode-to-bijoy-converter", "fancy-font-generator", "case-converter"],
+  "meridianparagon-free-online-tools-platform": ["invoice-generator", "business-name-generator", "link-in-bio-builder", "whatsapp-link-generator", "slogan-generator", "quick-notes", "todo-list", "shopping-list", "screen-flashlight", "sunrise-sunset-time"],
+  "inside-meridianparagon-browser-tools": ["keyboard-tester", "mouse-click-tester", "dead-pixel-test", "screen-recorder", "webcam-recorder", "sound-level-meter", "typing-speed-test", "placeholder-image-generator", "lorem-code-generator", "whitespace-cleaner"],
+  "meridianparagon-pdf-tools-guide": ["add-page-numbers-to-pdf", "crop-pdf", "extract-pdf-pages", "flatten-pdf", "grayscale-pdf", "html-to-pdf", "ocr-pdf", "pdf-form-filler", "pdf-reader", "pdf-to-word"],
+  "meridianparagon-calculators-guide": ["age-in-days-calculator", "bmr-calculator", "body-fat-calculator", "calorie-calculator", "car-loan-emi-calculator", "credit-card-payoff-calculator", "electricity-bill-calculator", "gst-vat-calculator", "inflation-calculator", "mortgage-calculator"],
+  "meridianparagon-image-tools-guide": ["add-text-to-image", "add-watermark-to-image", "avif-converter", "background-changer", "heic-to-jpg", "image-compare", "image-editor", "image-resizer", "jpg-to-png", "jpg-to-webp"],
+  "meridianparagon-for-students": ["gpa-calculator", "marks-percentage-calculator", "pomodoro-timer", "bangla-typing-speed-test", "bangla-phonetic-typing", "bangla-calendar", "bangla-date-converter", "bangla-font-preview", "hijri-date-converter", "prayer-time"],
+  "meridianparagon-for-developers": ["base64-image-decoder", "css-animation-generator", "css-clip-path-maker", "html-markdown-converter", "image-base64-converter", "json-to-xml", "json-to-yaml", "markdown-to-word", "svg-optimizer", "xml-to-json"],
+  "meridianparagon-privacy-browser-tools": ["remove-pdf-pages", "remove-pdf-page-numbers", "watermark-pdf", "rotate-pdf", "pdf-to-image", "pdf-to-excel", "pdf-to-html", "pdf-to-ppt", "excel-to-pdf", "ppt-to-pdf"],
+  "meridianparagon-video-audio-tools": ["add-audio-to-video", "add-subtitles-to-video", "add-text-to-video", "add-watermark-to-video", "audio-converter", "audio-trimmer", "audio-splitter", "audio-joiner", "video-converter", "video-trimmer"],
+  "meridianparagon-story": ["gold-silver-price-calculator", "bd-income-tax-calculator", "bd-remittance-calculator", "taka-in-words", "zakat-calculator", "islamic-inheritance-calculator", "land-area-calculator", "brick-cement-rod-calculator", "paint-calculator", "salary-calculator"],
 };
 
 /** Index into ALL_TOOLS where the next rotation fill should start. */
-export const rotationCursor = 180;
+export const rotationCursor = 280;
 
 export const usedToolSlugs = new Set(Object.values(assignments).flat());
 

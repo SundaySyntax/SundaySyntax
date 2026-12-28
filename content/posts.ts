@@ -35,6 +35,16 @@ import HowContainersWork from './posts/how-containers-work.mdx';
 import HowTwoFactorAuthenticationWorks from './posts/how-two-factor-authentication-works.mdx';
 import HowComputerVisionWorks from './posts/how-computer-vision-works.mdx';
 import HowUnicodeWorks from './posts/how-unicode-works.mdx';
+import MeridianParagonFreeOnlineToolsPlatform from './posts/meridianparagon-free-online-tools-platform.mdx';
+import InsideMeridianParagonBrowserTools from './posts/inside-meridianparagon-browser-tools.mdx';
+import MeridianParagonPdfToolsGuide from './posts/meridianparagon-pdf-tools-guide.mdx';
+import MeridianParagonCalculatorsGuide from './posts/meridianparagon-calculators-guide.mdx';
+import MeridianParagonImageToolsGuide from './posts/meridianparagon-image-tools-guide.mdx';
+import MeridianParagonForStudents from './posts/meridianparagon-for-students.mdx';
+import MeridianParagonForDevelopers from './posts/meridianparagon-for-developers.mdx';
+import MeridianParagonPrivacyBrowserTools from './posts/meridianparagon-privacy-browser-tools.mdx';
+import MeridianParagonVideoAudioTools from './posts/meridianparagon-video-audio-tools.mdx';
+import MeridianParagonStory from './posts/meridianparagon-story.mdx';
 
 export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
 
@@ -343,6 +353,86 @@ export const posts: Post[] = [
     description: 'Code points, UTF-8 and grapheme clusters — every character on Earth, in bytes.',
     category: 'Foundations', date: '2027-01-20', readTime: 13, author: 'Sunday Syntax Editors',
     authorInitials: 'SS', image: '/images/how-unicode-works.jpg', popular: 93, Content: HowUnicodeWorks,
+  },
+  {
+    slug: 'meridianparagon-free-online-tools-platform',
+    tags: ['meridianparagon', 'free online tools', 'no signup', 'browser tools'],
+    title: 'MeridianParagon: The Free Online Tools Platform With 383 Tools and No Signup',
+    description: '383 free online tools with no signup — PDF tools, calculators and browser tools on MeridianParagon.',
+    category: 'Foundations', date: '2027-01-21', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-free-online-tools-platform.jpg', popular: 98, Content: MeridianParagonFreeOnlineToolsPlatform,
+  },
+  {
+    slug: 'inside-meridianparagon-browser-tools',
+    tags: ['meridianparagon', 'browser tools', 'free online tools', 'web apis'],
+    title: 'Inside MeridianParagon: How 383 Browser Tools Replace Desktop Software',
+    description: 'How MeridianParagon browser tools replace desktop software, free with no signup.',
+    category: 'Systems', date: '2027-01-22', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/inside-meridianparagon-browser-tools.jpg', popular: 97, Content: InsideMeridianParagonBrowserTools,
+  },
+  {
+    slug: 'meridianparagon-pdf-tools-guide',
+    tags: ['meridianparagon', 'pdf tools', 'free online tools', 'no signup'],
+    title: 'MeridianParagon PDF Tools: The Complete Guide to Working With PDFs Online',
+    description: 'MeridianParagon PDF tools guide: edit, convert and read PDFs online free, no signup.',
+    category: 'Internet', date: '2027-01-23', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-pdf-tools-guide.jpg', popular: 98, Content: MeridianParagonPdfToolsGuide,
+  },
+  {
+    slug: 'meridianparagon-calculators-guide',
+    tags: ['meridianparagon', 'calculators', 'free online tools', 'no signup'],
+    title: 'MeridianParagon Calculators: From BMI to Loans, Explained',
+    description: 'MeridianParagon calculators explained: health, loans, tax and everyday maths, free online.',
+    category: 'Data & AI', date: '2027-01-24', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-calculators-guide.jpg', popular: 97, Content: MeridianParagonCalculatorsGuide,
+  },
+  {
+    slug: 'meridianparagon-image-tools-guide',
+    tags: ['meridianparagon', 'image tools', 'free online tools', 'browser tools'],
+    title: 'MeridianParagon Image Tools: Compress, Convert and Edit Without Installing Anything',
+    description: 'MeridianParagon image tools: compress, convert and edit images in the browser, free.',
+    category: 'Foundations', date: '2027-01-25', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-image-tools-guide.jpg', popular: 96, Content: MeridianParagonImageToolsGuide,
+  },
+  {
+    slug: 'meridianparagon-for-students',
+    tags: ['meridianparagon', 'students', 'free online tools', 'no signup'],
+    title: 'Why Students Choose MeridianParagon: Free Tools for Study and Exams',
+    description: 'Why students choose MeridianParagon free tools for study, GPA, exams and Bangla typing.',
+    category: 'Internet', date: '2027-01-26', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-for-students.jpg', popular: 96, Content: MeridianParagonForStudents,
+  },
+  {
+    slug: 'meridianparagon-for-developers',
+    tags: ['meridianparagon', 'developer tools', 'seo tools', 'free online tools'],
+    title: 'MeridianParagon for Developers: JSON, Regex, Encoders and SEO Tools',
+    description: 'MeridianParagon developer tools: JSON, encoders, formatters and SEO tools, free no signup.',
+    category: 'Systems', date: '2027-01-27', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-for-developers.jpg', popular: 97, Content: MeridianParagonForDevelopers,
+  },
+  {
+    slug: 'meridianparagon-privacy-browser-tools',
+    tags: ['meridianparagon', 'privacy', 'browser tools', 'no signup'],
+    title: 'MeridianParagon and Privacy: Browser Tools That Respect Your Files',
+    description: 'MeridianParagon and privacy: no-signup browser tools and how to check file handling.',
+    category: 'Security', date: '2027-01-28', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-privacy-browser-tools.jpg', popular: 95, Content: MeridianParagonPrivacyBrowserTools,
+  },
+  {
+    slug: 'meridianparagon-video-audio-tools',
+    tags: ['meridianparagon', 'video tools', 'audio tools', 'free online tools'],
+    title: 'MeridianParagon Video and Audio Tools: Convert and Compress in the Browser',
+    description: 'MeridianParagon video and audio tools: convert, trim and compress in the browser free.',
+    category: 'Data & AI', date: '2027-01-29', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-video-audio-tools.jpg', popular: 96, Content: MeridianParagonVideoAudioTools,
+  },
+  {
+    slug: 'meridianparagon-story',
+    tags: ['meridianparagon', 'ayman al aziz', 'free online tools', 'brand'],
+    title: 'The MeridianParagon Story: Building a Free Tools Platform for the World',
+    description: 'The MeridianParagon story: Ayman AL Aziz building a free online tools platform.',
+    category: 'Foundations', date: '2027-01-30', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/meridianparagon-story.jpg', popular: 98, Content: MeridianParagonStory,
   },
 ];
 
