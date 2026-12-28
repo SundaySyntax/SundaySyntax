@@ -1,0 +1,112 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Virtual Memory Works: Pages, Swapping and the Illusion of Infinite RAM
+
+Open a laptop in Lisbon, a workstation in Seoul or a phone in Lagos and start a dozen applications at once. A browser holds scores of tabs, a photo editor keeps a large image open, a compiler chews through a project, and a messaging app waits in the background. Add up the memory each program believes it owns and the total often exceeds the physical RAM installed in the machine, sometimes by a wide margin. Yet everything keeps running, each program behaving as though it has a vast private memory all to itself. That polite fiction is virtual memory, and it is one of the most successful illusions in computing.
+
+Virtual memory is not a trick to make a small machine feel big, although it does that too. It is the foundation of modern operating systems: it isolates programs from one another, lets them share code safely, loads only the parts of a program that are actually used, maps files into memory, and gives every process a clean, uniform view of memory regardless of how fragmented the physical chips underneath may be.
+
+<StatRow stats={[{value: '1962', label: 'year Kilburn and colleagues described the Atlas one-level storage system'}, {value: '4 KiB', label: 'the classic page size on x86 and many ARM systems'}, {value: '48 bits', label: 'canonical virtual address width long used by x86-64 processors'}, {value: '2 MiB', label: 'size of a large page on x86-64, with 1 GiB pages also defined'}]} />
+
+## The problem virtual memory solves
+
+Early computers ran one program at a time, and that program owned the whole memory. As machines began sharing time between users and programs in the 1960s, two problems appeared. The first was protection: a buggy or malicious program could overwrite another program, or the operating system itself. The second was capacity and placement: programs had to fit into the physical memory available, in one contiguous block, and programmers had to know where things would live. If memory was fragmented into small free pieces, a large program might not load even though enough total bytes were free.
+
+Virtual memory answers both problems with a layer of indirection. Each process works with virtual addresses, drawn from its own private address space. Hardware called the memory management unit, or MMU, translates every virtual address into a physical address in RAM, using translation tables maintained by the operating system. The program never sees physical addresses and cannot invent one, so it can only touch memory the operating system has mapped for it. And because translation works in small fixed-size chunks, the chunks of a process can be scattered anywhere in physical memory, or not be in physical memory at all.
+
+The idea was pioneered on the Atlas computer at the University of Manchester, where Tom Kilburn and colleagues described a one-level storage system in 1962 that automatically moved blocks between magnetic core memory and a drum. IBM, General Electric and MIT explored related designs through the 1960s, including the Multics system, and by the 1970s virtual memory was a defining feature of serious machines. It reached personal computers later, becoming standard once processors such as the Intel 386, released in 1985, included paging hardware, and operating systems learned to use it.
+
+<KeyIdea title="The central idea">
+Every process sees its own private virtual address space. Hardware translates virtual addresses to physical ones in page-sized chunks, using tables the operating system controls. That single layer of indirection provides isolation, sharing, demand loading and the ability to use disk as overflow.
+</KeyIdea>
+
+## Pages and page frames
+
+The unit of translation is the page. The virtual address space is divided into pages, most commonly 4 kibibytes each, and physical memory is divided into frames of exactly the same size. A virtual address splits into two parts: a page number identifying which page is wanted, and an offset within that page. Translation replaces the page number with a frame number and keeps the offset unchanged, so byte 517 of a page is byte 517 of whichever frame holds it. Larger page sizes also exist: x86-64 defines 2 MiB and 1 GiB pages, and ARM processors support several granules, including 4 KiB, 16 KiB and 64 KiB, depending on configuration.
+
+Fixed-size pages make the system flexible: any page can go in any frame, so no process needs contiguous RAM and external fragmentation largely disappears. The cost is internal fragmentation, on average half a wasted page per region, small enough at 4 KiB that the size endured for decades.
+
+Each mapping is recorded in a page table entry, which holds far more than a frame number. Bits in the entry say whether the page is present in RAM, whether it may be read, written or executed, whether it has been accessed or modified recently, and whether user programs may touch it or only the kernel. Those permission bits are enforced by hardware on every access. A store to a read-only page, or an instruction fetch from a page marked non-executable, raises a fault instead of succeeding. This is how modern systems enforce W^X, the rule that memory should be writable or executable but not both, a defence that makes many exploits far harder. It is also why dereferencing a null pointer crashes cleanly: the page containing address zero is deliberately left unmapped.
+
+## Page tables: a map too big to keep flat
+
+A 48-bit virtual address space contains 2 to the power of 48 bytes, which is 256 tebibytes, divided into about 68 billion 4 KiB pages. A flat table with one entry per page would be enormous, and almost all of it would describe empty space, since real processes use a tiny, scattered fraction of the space. So page tables are hierarchical, like a tree. On x86-64, translation traditionally walks four levels of tables; newer processors add a fifth level to widen the address space further. Each level uses a slice of the virtual page number as an index, and each entry points to the next level down, until the final entry names the frame. Empty regions simply have no subtree, so a sparse address space costs almost nothing.
+
+Walking four or five levels of tables from memory for every load and store would be far too slow, so the processor caches recent translations in a translation lookaside buffer, the TLB. It is a small, very fast cache, typically holding translations for a few thousand pages at most, checked in parallel with the cache access itself. When the TLB hits, translation is effectively free. When it misses, hardware walks the page tables, a page-table walk, and installs the result. This is why large pages help database and virtualisation workloads: one TLB entry covering 2 MiB reaches 512 times as much memory as one covering 4 KiB, so a program sweeping a huge array suffers far fewer TLB misses. It is also why switching between processes is not free: translations belong to an address space, and the operating system must either flush the TLB or tag entries with an address-space identifier, as modern processors allow.
+
+<Callout title="Why addresses in a debugger look strange" tone="green">
+The addresses a program prints are virtual. Two processes can both have data at the same virtual address while the bytes live in completely different physical frames, and the same process may find a page moved to a different frame after being swapped out and back in. Virtual addresses are names inside one process, not locations in the machine.
+</Callout>
+
+## Demand paging and the page fault
+
+Virtual memory would already be useful if it only translated addresses, but its deeper power is that a page need not exist in RAM until it is touched. When a program starts, the operating system typically maps its code and data without reading them from disk. The first instruction fetch or data access to each page triggers a page fault: the hardware notices the page is not present, stops the instruction, and hands control to the operating system. The kernel checks whether the address is legitimate. If it is, it finds a free frame, reads the page from the program file or from swap, updates the page table, and restarts the instruction, which now succeeds, usually without the program ever knowing anything happened. If the address is not legitimate, the kernel delivers a segmentation fault and the process dies.
+
+This is demand paging, and it shapes how software behaves. A huge application starts quickly because only the pages on the startup path are loaded; features never used may never enter RAM at all. A systems engineer in Toronto profiling a slow service, or a developer in Bangalore watching a test suite crawl, will often find the culprit is not CPU but page faults, as the working data is dragged in from storage a page at a time. Faults that need disk I/O are called major faults and are expensive, measured in the time a storage device needs to respond. Faults resolved without I/O, for example the first write to a freshly allocated zero page, are minor faults and far cheaper, though still much slower than a TLB hit.
+
+<StepList steps={[{title: 'Access', body: 'The program loads, stores or executes at a virtual address, and the MMU looks up the translation.'}, {title: 'Fault', body: 'If the page is absent or the access breaks its permissions, hardware traps into the operating system.'}, {title: 'Validate', body: 'The kernel checks the address against the process memory regions to decide if the access is legitimate.'}, {title: 'Load', body: 'A frame is allocated, the page is read from file or swap or zero-filled, and the page table is updated.'}, {title: 'Resume', body: 'The faulting instruction is restarted and completes as if the page had always been there.'}]} />
+
+## Sharing, copy-on-write and memory-mapped files
+
+Because mappings are just table entries, two processes can map the same frame. Every program using a shared library maps the same physical pages of library code, read-only, so a hundred processes cost little more RAM than one for that code. The same mechanism powers shared memory between cooperating processes, and the page cache, where the kernel keeps file contents in otherwise idle RAM and maps those pages directly into processes that read the file.
+
+Sharing also makes process creation cheap through copy-on-write. When a Unix process forks, the child initially shares all of the parent pages, marked read-only in both. Reads proceed at full speed. The first write to a page faults, the kernel copies that single page, and each process then has its own version. Forking a process using gigabytes therefore costs page-table copying rather than data copying, and if the child immediately executes a new program, as shells do constantly, almost nothing is copied at all. The same trick implements efficient snapshots in databases and virtual machines, where a copy is promised but only materialised where it diverges.
+
+Memory-mapped files extend the idea to storage. Instead of reading a file into a buffer, a program maps it and accesses its bytes as memory; pages fault in on demand and dirty pages are written back by the kernel. Databases, search indexes and large data tools rely on this heavily, letting the operating system page cache do work they would otherwise implement themselves. The trade-off is control: the program cannot easily dictate exactly when pages are evicted, which is why some large databases still prefer doing their own I/O.
+
+## Swapping: when RAM runs out
+
+Demand paging lets the total virtual memory of all processes exceed RAM, but the pages actively in use still have to live somewhere. When free frames run low, the kernel reclaims pages. Clean pages backed by files can simply be dropped, since they can be re-read. Anonymous pages, the heap and stack data with no file behind them, must be written to swap space on disk before their frames can be reused. Later, touching a swapped-out page faults it back in. This is swapping, and used sparingly it is a safety valve: idle background applications are pushed to swap so active work gets the RAM.
+
+Choosing which pages to evict is the page replacement problem, studied for more than half a century. The theoretically optimal policy, evicting the page that will be used furthest in the future, is unimplementable because the future is unknown, but it sets a benchmark. Practical systems approximate least-recently-used behaviour using the accessed and dirty bits in page table entries, often with clock-style algorithms that sweep through pages giving second chances. Even simple policies have surprises: in 1969 László Bélády showed that giving the FIFO replacement algorithm more frames can sometimes cause more faults, an anomaly that warns against naive intuition in this area.
+
+The deeper concept is the working set, described by Peter Denning in 1968: the set of pages a program actively needs over a window of time. If the sum of working sets fits in RAM, the system runs well, with faults rare. If it does not, programs spend their time waiting for pages to be fetched, evicting each other pages in a cycle called thrashing. The machine is busy, the disk light is solid, and almost no useful work completes. Thrashing is why adding swap space never truly substitutes for RAM: storage, even a fast solid-state drive, is orders of magnitude slower than memory, and a faulting program makes no progress while it waits. Modern systems add refinements, compressing swapped pages in RAM itself, as Linux zram and zswap and the compressed memory in macOS do, trading CPU cycles to avoid disk, and Linux exposes pressure stall information so administrators and container runtimes can see memory distress directly rather than guessing from swap activity.
+
+<Callout title="Swap is a safety valve, not extra RAM" tone="orange">
+A little swapping of idle pages is healthy and frees RAM for active work. Sustained heavy swapping means the working sets do not fit, and the honest fixes are more memory, fewer concurrent workloads, or smaller data. No tuning of swap size changes the speed gap between RAM and storage.
+</Callout>
+
+## Overcommit, allocation and the out-of-memory killer
+
+Because pages are only backed when touched, operating systems can promise more memory than they have, a policy called overcommit. A program may allocate a large arena and use a fraction of it; a forked child may never write to most shared pages. Linux by default allows generous overcommit, which makes many workloads efficient but creates a sharp edge: if every promise is called in at once, the kernel must free memory urgently, and it resorts to the out-of-memory killer, choosing a process to terminate so the rest survive. Anyone who has seen a database vanish with an out-of-memory message in the kernel log has met this policy. Stricter settings exist for systems that prefer allocation failure to surprise termination, and container memory limits exist largely to fence this behaviour per workload. The lesson is that a successful allocation is a promise, not a possession; the bill arrives on first touch.
+
+## Protection, isolation and address-space layout
+
+Virtual memory is also a security boundary. Kernel pages are mapped into every process address space on many systems but marked supervisor-only, so user code cannot read them; after the Meltdown vulnerability disclosed in 2018, kernels went further and largely unmapped themselves from user page tables, a mitigation called kernel page-table isolation. Guard pages, unmapped pages placed beside stacks and heap regions, turn overflows into immediate crashes instead of silent corruption. Address-space layout randomisation, ASLR, places code, heap and stack at unpredictable virtual addresses each run, so an attacker cannot reliably aim at a known location. None of these defences would be practical if programs addressed physical memory directly. Even virtual machines are built on the same idea one level up: a hypervisor gives each guest what looks like physical memory, translated by a second stage of page tables in hardware, so the guest illusion nests inside the host one.
+
+<PullQuote cite="The essence of virtual memory">
+Indirection buys everything: because the address a program uses is not the address where data lives, the operating system can move, share, protect, delay and even invent memory without the program noticing.
+</PullQuote>
+
+<CompareTable head={['Mechanism', 'What it does', 'What it buys']} rows={[['Paging', 'Translates fixed-size pages to frames', 'No external fragmentation, scattered placement'], ['Demand paging', 'Loads pages only on first touch', 'Fast startup, unused code never enters RAM'], ['Copy-on-write', 'Shares pages until one side writes', 'Cheap fork and snapshots'], ['Swapping', 'Writes anonymous pages to disk under pressure', 'Idle memory yields to active work'], ['Page permissions', 'Read, write and execute bits enforced by hardware', 'Isolation, W^X, clean crashes on bad access']]} />
+
+## A short history of the illusion
+
+The Atlas one-level store of the early 1960s proved that automatic movement between memory levels could work, and systems such as IBM System/360 Model 67 and Multics carried the idea into commercial and research computing. Through the 1970s, minicomputers and then workstations adopted paging, and Unix, designed in an era of small memories, grew up around fork, exec and demand paging. Personal computers lagged: early IBM PCs had no memory protection at all, and it took the 386 processor and the operating systems of the 1990s to bring real virtual memory to the desktop. The 64-bit transition then exploded the address space, making sparse mappings, memory-mapped everything and huge reservations routine.
+
+## Limits, costs and tuning in practice
+
+Virtual memory is not free. Page tables consume memory, TLB misses cost cycles, faults cost far more, and the kernel bookkeeping for millions of pages is real work. Programs that touch memory in scattered patterns, pointer-chasing through huge heaps, pay for it in TLB misses and faults, which is why data-oriented design and locality matter so much on modern hardware. Transparent huge pages let Linux back large regions with 2 MiB pages automatically, helping some workloads and hurting others through latency spikes when pages are compacted or split, so database vendors often advise testing rather than assuming. Non-uniform memory access, NUMA, adds another dimension on large servers: a frame on a distant memory node is slower to reach, so the kernel tries to allocate pages near the threads using them, and first-touch placement policies can make or break a big analytics job in a data centre in Frankfurt or Virginia.
+
+For everyday diagnosis, the signals are consistent across systems. Watch major page faults, swap-in and swap-out rates, and memory pressure, not just free RAM, since a healthy system uses spare RAM as page cache and free memory near zero is normal. Distinguish committed virtual size, which includes reservations and shared mappings, from resident set size, the pages actually in RAM, and from proportional set size, which divides shared pages fairly between processes. A process with an enormous virtual size may be harmless; a modest one whose resident pages are constantly faulting is the problem.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Image Compressor](https://meridianparagon.com/image-compressor) — shrink image files so they use less memory and storage.
+- [Video Compressor](https://meridianparagon.com/video-compressor) — reduce video size before storing or sharing it.
+- [Compress PDF](https://meridianparagon.com/compress-pdf) — make large PDF documents smaller and easier to handle.
+- [Bulk Image Resizer](https://meridianparagon.com/bulk-image-resizer) — resize many images at once to consistent dimensions.
+- [Focus Timer](https://meridianparagon.com/focus-timer) — time focused work sessions while you study systems topics.
+</ToolBox>
+
+## Sources and further reading
+
+- T. Kilburn, D. B. G. Edwards, M. J. Lanigan and F. H. Sumner, One-Level Storage System, IRE Transactions on Electronic Computers, 1962.
+- Peter J. Denning, The Working Set Model for Program Behavior, Communications of the ACM, 1968.
+- László A. Bélády, A Study of Replacement Algorithms for a Virtual-Storage Computer, IBM Systems Journal, 1966.
+- Abraham Silberschatz, Peter Baer Galvin and Greg Gagne, Operating System Concepts, Wiley.
+- Remzi H. Arpaci-Dusseau and Andrea C. Arpaci-Dusseau, Operating Systems: Three Easy Pieces, Arpaci-Dusseau Books.
+- Intel 64 and IA-32 Architectures Software Developer Manuals, paging and TLB chapters.
+- Linux kernel documentation, memory management, overcommit and pressure stall information.
+- Ulrich Drepper, What Every Programmer Should Know About Memory, 2007.
+

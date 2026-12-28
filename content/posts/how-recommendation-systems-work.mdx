@@ -1,0 +1,126 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How Recommendation Systems Work: Collaborative Filtering and the Feed That Knows You
+
+Open a music app in Stockholm, a video service in São Paulo, or an online shop in Jakarta, and the first screen is rarely the same for two people. One listener is offered Nordic jazz and live recordings, another sees football highlights and cooking programmes, and a third is shown running shoes similar to a pair bought last month. No editor arranged those three home pages by hand. A recommendation system predicted, from enormous quantities of past behaviour, which items each person was most likely to value next, and it did so before the person had typed a single search term.
+
+That prediction problem sits underneath much of the modern internet. Catalogues have grown far beyond what anyone can browse: millions of songs, videos, products, articles, jobs and places compete for a few seconds of attention. Search helps when you already know what you want, but recommendation answers a different question — what should be shown to someone who has not asked for anything specific? Getting that answer right determines whether a service feels effortless or exhausting, and getting it wrong can quietly narrow what people see, buy and believe. This article explains how these systems actually work, from the classic idea of collaborative filtering to the deep learning models that rank today's feeds.
+
+<StatRow stats={[{value: '1992', label: 'year the Tapestry system described collaborative filtering'}, {value: '2003', label: 'year Amazon published its item-to-item collaborative filtering paper'}, {value: '2006', label: 'year Netflix launched its one-million-dollar recommendation prize'}, {value: '2016', label: 'year YouTube published its deep neural network recommendation paper'}]} />
+
+## The problem: too much choice, too little attention
+
+A recommendation system is software that ranks items for a particular person or context. The items might be films, songs, products, posts, restaurants, courses or people to follow. The ranking is personalised: the same catalogue is ordered differently for different users, and often differently for the same user at different times of day, on different devices, or after a recent change in behaviour. Context is part of the signal.
+
+The scale is what makes the problem hard. A large service cannot carefully score every item in its catalogue for every visitor, because the catalogue and the audience are both vast and the answer is needed in a fraction of a second. So production systems usually work in stages. First, candidate generation retrieves a manageable pool of plausible items from millions of possibilities. Then a ranking model scores that pool in detail. Finally, business rules, diversity controls and safety filters adjust the list before it is shown.
+
+There is also a deeper difficulty: the system never observes your true preferences directly. It observes proxies. A click might mean delight, curiosity, confusion or an accidental tap. A purchase is a stronger signal than a view, but a returned purchase means something else again. Watching a video to the end usually signals satisfaction, yet leaving it playing in another tab does not. Every recommendation model is built on these imperfect footprints, and much of the craft lies in deciding which footprints to trust.
+
+<KeyIdea title="The central idea">
+A recommendation system predicts which items a person will value, using patterns in past behaviour — their own and that of millions of others. It does not read minds; it infers taste from footprints, and every footprint is an imperfect proxy.
+</KeyIdea>
+
+## Signals: what the system learns from
+
+The raw material is interaction data. Explicit feedback is given deliberately: star ratings, thumbs up or down, written reviews, saved items and stated preferences such as favourite genres. Explicit signals are clear but scarce, because most people rarely bother to rate anything. Implicit feedback is gathered from behaviour: clicks, views, listening time, purchases, searches, skips, shares and how long a page stays open. Implicit data is abundant but ambiguous, and modern systems rely on it heavily because abundance, handled carefully, beats scarcity.
+
+Alongside interactions, systems use features describing users and items. Item features might include a film's genre, language, cast and release year, a product's category, price and brand, or a song's tempo and instrumentation. User features might include language, region, device and subscription type, though well-designed systems are cautious about sensitive attributes. A product manager in Amsterdam reviewing a model with her engineering team will ask not only whether a feature improves accuracy, but whether it is fair and lawful to use it at all.
+
+One classic way to picture the data is the user–item matrix: rows for people, columns for items, and a value wherever a person has rated, bought or watched something. The matrix is almost entirely empty, because nobody interacts with more than a tiny fraction of a large catalogue. Filling in the blanks — predicting the missing entries well enough to rank them — is the mathematical heart of the field. Nearly every technique in this article is, in some sense, a strategy for coping with that emptiness.
+
+## Content-based filtering: more of what you liked
+
+The oldest and most intuitive approach recommends items similar to ones you already liked. If you enjoyed a documentary about ocean exploration, a content-based system looks for other documentaries with similar subjects, presenters or production style. If a reader in Accra finishes several articles about solar energy, the system offers more energy coverage. Similarity is computed from item features, often by representing each item as a vector of numbers — its genres, keywords, price band and so on — and measuring how close those vectors lie.
+
+Content-based filtering has real virtues. It needs no data about other users, so it works for a brand-new item as soon as its features are known, and its recommendations are easy to explain: you watched this, so here is something similar. Its weakness is narrowness. It struggles to surprise you, because it can only extrapolate from your own history along dimensions it already understands. A listener who has only ever played classical piano will be offered more classical piano, never the jazz recording that might have changed her taste. It also depends on feature quality; if the catalogue metadata is thin or wrong, the recommendations inherit those flaws.
+
+## Collaborative filtering: people like you
+
+Collaborative filtering takes the opposite route. Instead of asking what an item is, it asks who liked it. The founding insight, described by researchers at Xerox PARC in the Tapestry system in 1992 and developed by the GroupLens project at the University of Minnesota, is that taste is socially patterned. If you and another person have agreed on many films in the past, you will probably agree on the next one. The system finds users whose behaviour resembles yours and recommends what they loved and you have not yet seen.
+
+Early systems worked user-to-user, computing similarity between people. That becomes expensive when there are hundreds of millions of users whose tastes keep shifting. Amazon's influential 2003 paper described item-to-item collaborative filtering instead: precompute which items tend to be bought or rated by the same people, then, given what you just viewed, recommend its nearest neighbours. Item relationships are more stable than user relationships, so much of the work can be done offline, and the online answer is fast. The familiar "customers who bought this also bought" rail is this idea made visible.
+
+The power of collaborative filtering is that it can recommend things no feature description would connect. It does not need to know why people who love a particular Norwegian crime novel also love a certain Icelandic television series; the pattern in behaviour is enough. It can surface serendipity — the unexpected item that turns out to be exactly right. Its weaknesses mirror its strengths. A new user with no history gives it nothing to work with, a new item nobody has touched is invisible to it, and it can amplify popularity, because items with many interactions generate stronger signals and get recommended still more.
+
+<Callout title="Two questions, two families" tone="green">
+Content-based filtering asks, "What is this item like?" Collaborative filtering asks, "Who else liked this?" Modern systems almost always combine both, because each covers the other's blind spots.
+</Callout>
+
+## Matrix factorisation and the Netflix Prize
+
+The event that transformed the field was the Netflix Prize, announced in 2006. Netflix offered one million US dollars to anyone who could improve the accuracy of its Cinematch recommendation system by ten percent, measured by predicting how subscribers would rate films. Thousands of teams worldwide competed for three years, and the winning entry in 2009 was an ensemble blending many models. The prize mattered less for the money than for the methods it popularised and the public dataset it created, which let researchers compare ideas on common ground.
+
+The technique most associated with that era is matrix factorisation. It represents each user and each item as a short vector of latent factors — hidden dimensions learned from data rather than named by humans. One dimension might end up capturing something like preference for action over dialogue, another might separate mainstream from obscure tastes, but nobody labels them; they emerge because they help predict the known entries in the matrix. A predicted rating is then computed from how a user's vector aligns with an item's vector. Elegant and effective, factorisation showed that the empty matrix has structure: a relatively small number of hidden dimensions can explain a great deal of human taste.
+
+Two lessons from the prize era still shape practice. First, ensembles win: combining several decent models usually beats one clever model, because each captures different patterns. Second, offline accuracy is not the whole story. Netflix famously did not deploy the full winning solution, because the extra accuracy did not justify the engineering cost.
+
+## From candidates to a ranked feed
+
+A production feed is a pipeline, and each stage has a different job. Candidate generation must be fast and broad, pulling perhaps hundreds or thousands of plausible items from a catalogue of millions using several retrieval methods at once: collaborative filtering neighbours, content similarity, popularity in your region, items from creators you follow, and fresh items that need a chance to be seen. Ranking then applies a heavier model to that smaller pool, predicting several outcomes at once — the chance you click, watch, save, share, hide or report — and combining them into a score. A final re-ranking step enforces diversity, removes duplicates, applies policy rules and interleaves formats so the feed does not become forty near-identical items in a row.
+
+<StepList steps={[{title: 'Collect signals', body: 'Record explicit ratings and implicit behaviour such as clicks, watch time, purchases, skips and saves, with timestamps and context.'}, {title: 'Generate candidates', body: 'Retrieve a broad pool of plausible items using collaborative filtering, content similarity, follows, popularity and freshness.'}, {title: 'Rank with a model', body: 'Score each candidate by predicting several outcomes, such as watching, saving, sharing or hiding, and combine them into one value.'}, {title: 'Re-rank and filter', body: 'Apply diversity, deduplication, safety and policy rules so the final list is varied and acceptable, not merely high-scoring.'}, {title: 'Learn from the response', body: 'Feed back what people actually did with the list, so the next round of training reflects the consequences of the last one.'}]} />
+
+That last step creates a feedback loop, and it deserves attention. The system learns from behaviour that its own previous recommendations shaped. Items it showed got clicks; items it never showed could not. Without care, the loop narrows: popular items become more popular, established creators crowd out new ones, and a user's feed slowly collapses into a caricature of their past self. Good systems deliberately explore, occasionally showing items they are uncertain about, because the information gained is worth a small short-term cost. Exploration is how a service in Seoul discovers that a viewer who came for football also loves Korean historical dramas.
+
+## Deep learning and embeddings
+
+Since the mid-2010s, deep neural networks have taken over the ranking stage at large services. YouTube's 2016 paper describing deep neural networks for video recommendations became a landmark: one network generated candidates by embedding users and videos into a shared space, and another ranked them using rich features. Embeddings are the key concept. An embedding represents a user, item, word or image as a dense vector of numbers learned so that things which behave similarly end up close together. A song, the playlist it appears in and the listener who loves it can all live in comparable spaces, letting the model generalise in ways hand-built features never could.
+
+Neural models also digest sequences. Your recent behaviour is not a bag of unrelated events; it is a story with momentum. Someone researching prams this week, then cots, then baby monitors is on a journey that a sequence-aware model can recognise, while a model that only counts lifetime totals would keep recommending based on last year's hobbies. Attention mechanisms, borrowed from language modelling, let the system weigh which past actions matter most for the current prediction. The trade-off is cost and opacity: these models need specialised hardware, large training pipelines and careful monitoring, and explaining exactly why one item outranked another becomes genuinely difficult.
+
+## Cold start, popularity bias and the long tail
+
+Every recommender faces the cold start problem in two forms. A new user arrives with no history, so the system falls back on popularity, location, language and whatever they choose during onboarding. A new item arrives with no interactions, so collaborative methods cannot see it until content features or deliberate exploration give it an audience. A musician in Lagos uploading her first track, or a small publisher in Kraków releasing a first book, depends on the system giving unknown items a fair trial rather than only rewarding what is already proven.
+
+Popularity bias is the related distortion. Because popular items have more data, models predict them more confidently and recommend them more, which generates still more data. Left unchecked, the long tail of niche items — often where the most devoted audiences live — starves. Countermeasures include normalising for popularity during training, reserving feed slots for fresh or niche items, and measuring success not only by clicks but by catalogue coverage and creator diversity. A streaming service that only ever promotes its biggest hits may look efficient while quietly hollowing out the catalogue that made it worth subscribing to.
+
+<Callout title="Watch what the metric rewards" tone="orange">
+If a system is optimised purely for clicks, it will learn clickbait. If purely for watch time, it may favour outrage and endless autoplay. The objective function is a values decision disguised as mathematics, and it should be chosen deliberately.
+</Callout>
+
+## Evaluation: offline tests and living experiments
+
+How do teams know a change is better? Offline, they hold back part of the historical data and check whether the model predicts it well, using measures such as precision, recall and ranking quality among the top results. Offline tests are fast and safe, but they are biased by history: the test data only contains items the old system chose to show, so a new system that would have shown something better may be penalised for disagreeing with the past.
+
+That is why serious changes are tested online with A/B experiments, where a fraction of real users receive the new system and outcomes are compared. Experiments measure what actually matters — retention, satisfaction surveys, purchases, reports and hides — rather than prediction accuracy alone. Mature teams watch guardrail metrics alongside the headline number, and they run experiments long enough for novelty effects to fade. Recommendation quality, in the end, is not a property of a model but of the whole loop between system and society.
+
+<KeyIdea title="Accuracy is not the same as value">
+Predicting clicks accurately is easy compared with serving people well. The best systems optimise for long-term satisfaction and trust, measured through experiments and guardrails, not merely for the next tap.
+</KeyIdea>
+
+## Filter bubbles, fairness and control
+
+Because recommendation shapes what billions of people see, its social effects are real. Personalisation can create filter bubbles, where a person mostly encounters views and content resembling what they already engaged with, and it can amplify sensational material if engagement is the only goal. At the same time, the evidence is nuanced: people also encounter diverse views through feeds, and the strongest narrowing often comes from their own choices. The responsible position is neither panic nor complacency, but design: inject diversity, surface authoritative sources on sensitive topics, explain why items appear, and give people controls that actually work — follow and mute, not interested, chronological options, and ways to reset or inspect their profile.
+
+Fairness runs in the other direction too, toward creators and sellers. If a marketplace ranking quietly disadvantages new or small sellers, or a hiring tool learns historical bias from past decisions, recommendation becomes a mechanism of exclusion. Auditing outcomes across groups, documenting objectives and providing appeal routes are increasingly expected, and in some jurisdictions legally required. A data scientist in Nairobi or a policy lead in Brussels asking who might be harmed by a ranking change is doing core engineering work, not decoration.
+
+<PullQuote cite="A useful way to think about personalisation">
+A feed is a prediction about what you will value, made from other people's behaviour as much as your own. The question is never only whether it is accurate, but whether it is worthy of the attention it directs.
+</PullQuote>
+
+<CompareTable head={['Approach', 'Learns from', 'Strength', 'Weakness']} rows={[['Content-based', 'Item features and your history', 'Works for new items, easy to explain', 'Narrow, rarely surprising'], ['Collaborative filtering', 'Behaviour of similar users and items', 'Serendipity, no metadata needed', 'Cold start, popularity bias'], ['Matrix factorisation', 'Latent factors in the user-item matrix', 'Compact, captures hidden taste dimensions', 'Needs interaction data, less interpretable'], ['Deep neural networks', 'Embeddings, sequences and rich features', 'Most expressive, handles context', 'Costly to train, hard to explain']]} />
+
+## Where recommendation goes next
+
+The frontier is moving in several directions at once. Large language models are being used to understand item content deeply — summarising, tagging and embedding text, audio and video — which strengthens content-based signals and helps new items find audiences. Conversational interfaces let people steer recommendations in words: more like this, less of that, something for a rainy Sunday with children. On-device models promise personalisation with less data leaving the phone.
+
+Through all of this, the core idea remains the one Tapestry and GroupLens articulated decades ago: taste leaves patterns, patterns can be learned, and learned patterns can help people navigate abundance. The feed that seems to know you is really a vast statistical mirror, polished by feedback, reflecting your past behaviour and the behaviour of strangers who resemble you. Understanding that does not make good recommendations less delightful. It makes you a more deliberate user of them — training the system with your saves and skips, exploring beyond its suggestions, and remembering that the ranking is a prediction, not a verdict on what deserves your attention.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Social Media Resizer](https://meridianparagon.com/social-media-resizer) — resize images to the dimensions each social feed expects.
+- [Social Media Image Sizes](https://meridianparagon.com/social-media-image-sizes) — look up recommended image sizes for major platforms.
+- [Social Media Banner Maker](https://meridianparagon.com/social-media-banner-maker) — create banners for profiles and channels.
+- [YouTube Thumbnail Downloader](https://meridianparagon.com/youtube-thumbnail-downloader) — download a video thumbnail to study what earns clicks.
+- [Hashtag Generator](https://meridianparagon.com/hashtag-generator) — generate hashtags that help content reach the right audience.
+</ToolBox>
+
+## Sources and further reading
+
+- David Goldberg, David Nichols, Brian M. Oki and Douglas Terry, Using Collaborative Filtering to Weave an Information Tapestry, Communications of the ACM, 1992.
+- Greg Linden, Brent Smith and Jeremy York, Amazon.com Recommendations: Item-to-Item Collaborative Filtering, IEEE Internet Computing, 2003.
+- Yehuda Koren, Robert Bell and Chris Volinsky, Matrix Factorization Techniques for Recommender Systems, Computer, 2009.
+- Paul Covington, Jay Adams and Emre Sargin, Deep Neural Networks for YouTube Recommendations, ACM Conference on Recommender Systems, 2016.
+- Dietmar Jannach, Markus Zanker, Alexander Felfernig and Gerhard Friedrich, Recommender Systems: An Introduction, Cambridge University Press, 2010.
+- Francesco Ricci, Lior Rokach and Bracha Shapira, Recommender Systems Handbook, Springer, 2015.
+- James Bennett and Stan Lanning, The Netflix Prize, KDD Cup and Workshop, 2007.

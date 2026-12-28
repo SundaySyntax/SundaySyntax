@@ -1,0 +1,127 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# How DNS Works in Depth: Records, Resolvers and the Phone Book of the Internet
+
+When a student in Accra opens a university library page, a nurse in Manila checks a hospital roster, or a shopkeeper in Istanbul opens a supplier's catalogue, none of them types a number. They type a name, something human, memorable and brandable, and within a fraction of a second their device finds a machine somewhere in the world and starts talking to it. The system that translates the name they typed into the address the network actually uses is the Domain Name System, DNS. It is often called the phone book of the internet, and like a phone book it looks simple from the outside. Inside, it is one of the largest, oldest and most heavily used distributed databases ever built, answering questions for billions of devices without any single computer holding the whole answer.
+
+There is no master list of every domain on one server; that would be a bottleneck and a single point of failure. Instead, authority is delegated in a hierarchy, answers are cached aggressively, and most questions are answered close to home, from memory.
+
+<StatRow stats={[{value: '1983', label: 'year Paul Mockapetris designed DNS at USC-ISI'}, {value: '1987', label: 'year RFC 1034 and RFC 1035 specified the modern DNS'}, {value: '13', label: 'logical root server identities, replicated worldwide by anycast'}, {value: '53', label: 'the well-known port used by classic DNS over UDP and TCP'}]} />
+
+## Why names, and why not just numbers
+
+Computers route traffic using IP addresses, numeric labels such as an IPv4 address written as four numbers separated by dots, or the longer IPv6 form written in hexadecimal. Addresses are excellent for machines and terrible for people. They are hard to remember, easy to mistype, and they change whenever a service moves to new hardware or a new provider. A name solves all three problems. It is stable while the machinery behind it changes, it can carry meaning and trust, and it gives an organisation a durable identity that survives every server migration. When a newspaper in São Paulo moves its website to a new hosting company, readers keep using the same name; only the DNS records change.
+
+Before DNS, the early ARPANET kept a single hosts file, maintained centrally and copied to every machine, mapping names to addresses. That worked when the network had a manageable number of hosts and one trusted administrator. As the network grew, the file became unwieldy, updates propagated slowly, and name collisions became inevitable. Paul Mockapetris designed DNS in 1983, published in RFC 882 and RFC 883, precisely to replace that central file with a distributed, hierarchical database. The design was refined in RFC 1034 and RFC 1035 in 1987, and those documents, with many extensions since, still describe the system your phone used this morning.
+
+<KeyIdea title="The central idea">
+DNS is a delegated, hierarchical, cached database. No server knows everything; each level knows who to ask next, and resolvers remember recent answers so the hierarchy is consulted only when necessary.
+</KeyIdea>
+
+## The hierarchy: root, top-level domains and delegation
+
+A domain name is read from right to left, from the most general to the most specific. In a name such as library.example.org, the rightmost label, org, is a top-level domain, or TLD. The label to its left, example, is a second-level domain, and library is a subdomain of that. Above the TLDs sits the root, written as a trailing dot that is usually omitted in everyday use, so the fully qualified form ends with a dot. Each level delegates authority downward: the root delegates org to the registry that operates it, that registry delegates example.org to whoever registered it, and the owner of example.org can create and delegate subdomains as they please.
+
+Delegation is the organising principle that lets DNS scale. The root zone contains only pointers to the servers for each TLD, not the address of every website. A TLD zone, such as the one for com or for a country code such as jp or br, contains pointers to the authoritative servers for each registered domain beneath it. The authoritative servers for a domain hold that domain's actual records. This means a change to one company's records never requires updating a global database; it requires updating that company's own authoritative servers, and the rest of the system learns of it through the normal lookup and caching process.
+
+The root itself is served by thirteen logical server identities, named with the letters a through m, operated by a variety of organisations. Thirteen is a historical artefact of packet-size constraints from an earlier era, but it no longer means thirteen physical machines. Each identity is replicated at many locations worldwide using anycast, a routing technique in which the same address is announced from many places and the network delivers each query to a nearby instance. A query from Cape Town and a query from Copenhagen may both be addressed to the same root identity yet be answered by different physical servers on different continents. The same anycast approach is used by large TLD operators and public resolvers, which is a major reason DNS feels fast almost everywhere.
+
+## Records: the different kinds of answer
+
+A DNS zone is a collection of resource records, each with a name, a type, a value and a time to live. The type says what kind of question the record answers, and modern DNS answers far more than "what is the address of this name". An A record maps a name to an IPv4 address, and an AAAA record, pronounced "quad A", maps it to an IPv6 address. A CNAME record makes one name an alias of another, so traffic follows the target's records; this is how many services point a customer-facing name at a platform's own name. MX records name the mail servers that accept email for a domain, with a preference number ordering them. NS records list the authoritative name servers for a zone, and they are the glue of delegation itself. TXT records carry arbitrary text and have become the workhorse for verification and email policy. SRV records locate specific services, PTR records support reverse lookups from address to name, and CAA records state which certificate authorities may issue TLS certificates for a domain.
+
+A design studio in Melbourne, for example, points A and AAAA records at its hosting, a CNAME at the www name, MX records at its email provider, TXT records at its mail-trust policies, and a CAA record at its chosen certificate authority, all by editing records at its DNS provider.
+
+<CompareTable head={['Record type', 'Question it answers', 'Typical use']} rows={[['A', 'What is the IPv4 address?', 'Pointing a website name at a server'], ['AAAA', 'What is the IPv6 address?', 'The same, for IPv6 networks'], ['CNAME', 'What is this name an alias of?', 'Pointing www or a service name at a platform'], ['MX', 'Where should email be delivered?', 'Routing mail to a mail provider'], ['NS', 'Who is authoritative for this zone?', 'Delegation from parent to child zone'], ['TXT', 'What text policy applies here?', 'Domain verification, SPF, DKIM and DMARC'], ['CAA', 'Who may issue certificates?', 'Restricting TLS certificate authorities']]} />
+
+## Resolution: how a question gets answered
+
+Your device rarely does the full work itself. When an application needs an address, it asks a stub resolver in the operating system, which typically forwards the question to a recursive resolver, often run by your internet provider or by a public resolver service you or your device chose. The recursive resolver does the chasing. If it already holds a fresh cached answer, it replies immediately. If not, it starts at the top: it asks a root server where to find the relevant TLD, asks a TLD server where to find the domain's authoritative servers, and finally asks an authoritative server for the record itself. Each of those replies is a referral, a pointer to the next level down, until the last one is the answer.
+
+The authoritative servers are the source of truth for their zones; the recursive resolver is your agent, asking questions on your behalf and remembering results for everyone who shares it. A university in Toronto may run campus resolvers, so a popular lecture platform's address is fetched once and then served from cache to thousands of students.
+
+<StepList steps={[{title: 'Ask locally', body: 'The application asks the operating system, which checks its own cache and local configuration first.'}, {title: 'Ask the recursive resolver', body: 'The stub resolver forwards the question to a recursive resolver, which answers from cache if it can.'}, {title: 'Follow the referrals', body: 'On a cache miss, the resolver asks the root, then the TLD servers, each reply pointing one level down.'}, {title: 'Reach the authority', body: 'The domain authoritative server returns the record, such as an A or AAAA address.'}, {title: 'Cache and reply', body: 'The resolver caches the answer for its time to live and returns it to the device, which connects.'}]} />
+
+## Caching and the time to live
+
+Every record carries a time to live, or TTL, measured in seconds, telling resolvers how long they may reuse the answer before asking again. Caching is what makes DNS both fast and survivable. Without it, every click would trigger a walk down the hierarchy, root and TLD servers would be overwhelmed, and a brief outage at an authoritative server would break everything instantly. With caching, most lookups never leave the local network, latency is tiny, and the system rides out short failures on remembered answers.
+
+The TTL is also the knob that governs change. A long TTL, such as a day, makes answers stable and reduces load, but means a planned move takes a day to reach everyone. A short TTL, such as a minute, lets operators shift traffic quickly during a migration or an incident, at the cost of more queries. Experienced operators lower TTLs in advance of a planned change, make the change, then raise them again. The familiar complaint that a DNS change has not "propagated" is usually just caches honouring the old TTL, each expiring on its own schedule. There is no global push; there is only expiry, which is why two people in different cities can briefly see different answers for the same name, and both be correct.
+
+<Callout title="Propagation is really expiry" tone="green">
+When a record changes, nothing is pushed around the world. Resolvers keep serving the old answer until its TTL runs out, then fetch the new one. Lowering the TTL before a planned change is how you make the switch take effect quickly.
+</Callout>
+
+## Transport: UDP, TCP and the encrypted successors
+
+Classic DNS runs on port 53, usually over UDP, because a typical query and answer are small and fit in a single packet, and UDP avoids the overhead of setting up a connection. When an answer is too large, the server sets a truncation flag and the resolver retries over TCP, which also handles zone transfers between authoritative servers. Extensions known as EDNS0, standardised in RFC 6891, let modern DNS carry larger messages and extra options that the original design did not anticipate, including the signalling needed for DNSSEC.
+
+Classic DNS is unencrypted, which means anyone on the path, such as a local network operator, can see which names a device looks up, even when the eventual connection is protected by HTTPS. Two encrypted transports address this. DNS over TLS, specified in RFC 7858 in 2016, wraps DNS in a TLS connection, conventionally on port 853. DNS over HTTPS, specified in RFC 8484 in 2018, carries DNS messages inside HTTPS, which blends them with ordinary web traffic. Browsers, operating systems and public resolvers have adopted these to varying degrees, and the choice involves trade-offs: encryption protects the lookup from local observers, but concentrating queries at a large public resolver shifts who can see them rather than eliminating visibility. A network engineer in Amsterdam configuring a hospital network, for instance, might prefer an internal resolver with encrypted forwarding, balancing patient privacy, security monitoring and control over which names resolve at all.
+
+## DNSSEC: proving the answer is genuine
+
+Encryption protects the conversation; it does not by itself prove the answer is authentic. DNSSEC, the DNS Security Extensions standardised in RFC 4033 to RFC 4035 in 2005, adds cryptographic signatures to DNS data. Each zone signs its records, and a validating resolver checks those signatures, following a chain of trust from the root down through each delegation. If the signatures fail, the resolver rejects the answer rather than handing the application a forged address. The root zone was signed in 2010, which gave the chain a single well-known starting point, and many TLDs and domains have signed since, though adoption remains incomplete.
+
+Signing adds larger responses and new failure modes, because a zone whose signatures expire can become unreachable to validating resolvers, while the benefit is invisible when it works. That combination explains DNSSEC's slow, steady adoption.
+
+<PullQuote cite="A useful way to think about DNS security">
+Encryption hides the question from observers on the path; DNSSEC proves the answer came from the right authority. They solve different problems, and a well-defended setup may want both.
+</PullQuote>
+
+## DNS as a traffic director
+
+Because every connection begins with a lookup, DNS is also a powerful place to steer traffic. A name can return several addresses, and clients will try them in some order, giving a basic form of load balancing and failover. More sophisticated authoritative services answer differently depending on where the query appears to come from, returning the address of a nearby data centre, or on the health of backends, withdrawing addresses that have failed. Content delivery networks lean heavily on this: a video viewer in Jakarta and a viewer in Warsaw resolve the same streaming name to different edge servers, each close to them, without either viewer knowing anything changed.
+
+This power has limits. The resolver's location is only a proxy for the user's, which is why EDNS Client Subnet lets resolvers pass part of the client's network address for better localisation, at some cost to privacy. Caching also makes steering sticky for the TTL, so DNS failover is measured in the TTL, not milliseconds.
+
+## Email, verification and the TXT record economy
+
+Some of DNS's most consequential modern uses have nothing to do with websites. Email delivery depends on MX records, and email trust depends on three policies published in TXT records. SPF lists which servers may send mail for a domain. DKIM publishes a public key so receivers can verify a cryptographic signature on messages. DMARC tells receivers what to do when those checks fail and where to send reports. A charity in Nairobi sending donation receipts, a bank in Frankfurt sending statements and a school in Wellington sending newsletters all rely on these records to keep their legitimate mail out of spam folders and to make impersonation harder.
+
+TXT records also prove domain control: a service asks you to publish a token only the DNS controller could add, so the database that routes traffic doubles as a public noticeboard for verifiable statements.
+
+<KeyIdea title="More than addresses">
+Modern DNS carries routing, mail policy, certificate policy and proof of ownership. Whoever controls a domain's records controls how the world reaches it, writes to it and trusts it, which is why registrar and DNS accounts deserve strong protection.
+</KeyIdea>
+
+## Attacks and failure modes
+
+A system this central attracts attack. In cache poisoning, an attacker tries to trick a recursive resolver into caching a forged answer, so subsequent users are sent to the attacker's server. The 2008 disclosure by Dan Kaminsky showed that weaknesses in how resolvers matched responses to queries made this practical at scale, and it drove a rapid, industry-wide deployment of source-port randomisation and related defences. DNSSEC validation is the structural answer, since forged data fails signature checks.
+
+In amplification attacks, an attacker sends small queries with a spoofed source address, and open resolvers or authoritative servers reply with much larger responses to the victim, multiplying the traffic. Defences include not running open recursive resolvers, rate-limiting responses, and network-level filtering of spoofed addresses. There are also quieter failures: an expired domain registration, a misconfigured record, a registrar account taken over, or authoritative servers that all share one failure point. The widely discussed lesson of several major outages is that DNS is a dependency of almost everything, including the status pages meant to explain the outage, so resilient organisations spread authoritative DNS across independent providers and keep critical records' TTLs and change procedures well rehearsed.
+
+<Callout title="Protect the control point" tone="orange">
+Registrar and DNS provider accounts can redirect a website, its email and its certificate issuance in minutes. Use strong, unique passwords, multi-factor authentication and registry lock where available, and treat DNS changes with the same care as production deployments.
+</Callout>
+
+## Looking under the hood yourself
+
+DNS is unusually inspectable. Tools such as dig and nslookup, available on most systems, let you ask the same questions your resolver asks and see the records, TTLs and authoritative servers directly. Querying a name's A, MX and TXT records, tracing a resolution from the root down, and comparing answers from different resolvers turns the abstract hierarchy into something concrete. It is also the fastest way to diagnose real problems: whether a record exists, whether it changed, whether different resolvers disagree, and whether the answer a user receives matches what the authoritative server publishes.
+
+For a developer in Dhaka whose new subdomain works for her but not for a client abroad, that comparison usually tells the story: the client's resolver is still honouring the previous TTL. The remedy is patience, or a shorter TTL set in advance next time.
+
+## Why DNS endures
+
+DNS has survived more than four decades of growth, from a research network to the substrate of banking, healthcare, logistics and entertainment, because its core decisions were right: delegate authority so no one is a bottleneck, cache aggressively so load stays local, keep the common case small and fast, and extend rather than replace. The extensions, from EDNS0 and DNSSEC to encrypted transports and service-binding records, show a system evolving under enormous compatibility pressure, where a change must work with resolvers and servers deployed years ago on every continent.
+
+To call DNS a phone book is therefore only the beginning. It is a phone book that no single publisher prints, that updates itself by expiry rather than by edition, that directs traffic, vouches for email, restricts certificate issuers and proves ownership, all while answering most questions from memory in milliseconds. Every name you type is a small act of trust in that machinery, and the machinery, remarkably, earns it billions of times a day.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Broken Link Checker](https://meridianparagon.com/broken-link-checker) — find links on a page that no longer resolve to a working destination.
+- [Redirect Header Checker](https://meridianparagon.com/redirect-header-checker) — inspect where a URL redirects and what headers come back.
+- [Htaccess Generator](https://meridianparagon.com/htaccess-generator) — build Apache redirect and rewrite rules for a moved domain.
+- [Url Shortener](https://meridianparagon.com/url-shortener) — turn a long address into a short, shareable link.
+- [Utm Link Builder](https://meridianparagon.com/utm-link-builder) — add campaign tracking parameters to a URL correctly.
+</ToolBox>
+
+## Sources and further reading
+
+- RFC 1034, Domain Names: Concepts and Facilities, Internet Engineering Task Force, 1987.
+- RFC 1035, Domain Names: Implementation and Specification, Internet Engineering Task Force, 1987.
+- RFC 4033, RFC 4034 and RFC 4035, DNS Security Introduction and Requirements, Resource Records and Protocol Modifications, Internet Engineering Task Force, 2005.
+- RFC 6891, Extension Mechanisms for DNS (EDNS0), Internet Engineering Task Force, 2013.
+- RFC 7858, Specification for DNS over Transport Layer Security (TLS), Internet Engineering Task Force, 2016.
+- RFC 8484, DNS Queries over HTTPS (DoH), Internet Engineering Task Force, 2018.
+- Paul Albitz and Cricket Liu, DNS and BIND, O'Reilly Media.
+- ICANN, Root Server System and DNSSEC documentation.

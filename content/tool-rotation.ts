@@ -426,10 +426,16 @@ export const assignments: Record<string, string[]> = {
   "how-passwords-are-stored": ["basic-auth-header-generator", "exif-viewer-remover", "protect-pdf", "unlock-pdf", "username-generator"],
   "how-large-language-models-work": ["paraphrasing-tool", "grammar-checker", "plagiarism-checker", "lorem-ipsum-generator", "text-repeater"],
   "how-file-systems-work": ["organize-pdf", "pdf-metadata-editor", "merge-pdf", "split-pdf", "compare-pdf"],
+  "how-dns-works-in-depth": ["broken-link-checker", "redirect-header-checker", "htaccess-generator", "url-shortener", "utm-link-builder"],
+  "graph-algorithms-explained": ["length-converter", "area-converter", "fuel-efficiency-converter", "running-pace-calculator", "time-calculator"],
+  "how-virtual-memory-works": ["image-compressor", "video-compressor", "compress-pdf", "bulk-image-resizer", "focus-timer"],
+  "public-key-infrastructure-explained": ["qr-code-generator", "qr-code-scanner", "barcode-generator", "signature-maker", "sign-pdf"],
+  "how-recommendation-systems-work": ["social-media-resizer", "social-media-image-sizes", "social-media-banner-maker", "youtube-thumbnail-downloader", "hashtag-generator"],
+  "how-programming-languages-work": ["json-to-typescript", "xml-formatter", "yaml-to-json", "toml-ini-converter", "pastebin"],
 };
 
 /** Index into ALL_TOOLS where the next rotation fill should start. */
-export const rotationCursor = 120;
+export const rotationCursor = 150;
 
 export const usedToolSlugs = new Set(Object.values(assignments).flat());
 

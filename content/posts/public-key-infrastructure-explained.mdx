@@ -1,0 +1,101 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# Public Key Infrastructure Explained: Certificates, Authorities and the Chain of Trust
+
+When a nurse in Oslo opens a hospital portal, a trader in Mumbai checks a bank balance, or a student in Accra submits an assignment, the browser shows a padlock and quietly makes an extraordinary claim: this connection really reaches the organisation named in the address bar, and nobody in between can read or alter it. Encryption alone cannot support that claim. Anyone can generate a key pair and encrypt traffic; the hard question is whose key it is. Public key infrastructure, PKI, is the system of certificates, authorities, rules and audits that answers that question at internet scale.
+
+PKI is often reduced to a picture of a padlock, but it is really an exercise in delegated trust. A small set of root authorities is trusted in advance by browsers and operating systems. Those roots vouch for intermediate authorities, which vouch for individual websites, servers, devices and people. A certificate is a signed statement binding a public key to an identity, and verification is the act of checking a chain of such statements back to a root you already trust. When it works, billions of strangers can establish authenticated, encrypted channels without prior contact. When it fails, as it occasionally has in public, the failure is instructive precisely because the machinery is usually invisible.
+
+<StatRow stats={[{value: '1976', label: 'year Diffie and Hellman published New Directions in Cryptography'}, {value: '1988', label: 'year the X.509 certificate standard was first published'}, {value: '2013', label: 'year Certificate Transparency was specified in RFC 6962'}, {value: '2019', label: 'year the ACME automation protocol was standardised as RFC 8555'}]} />
+
+## The problem PKI solves
+
+Public-key cryptography gives each party a key pair: a private key kept secret and a public key shared freely. Data encrypted to a public key can be read only with the matching private key, and a signature made with a private key can be verified by anyone holding the public key. Whitfield Diffie and Martin Hellman described this new direction in 1976, and the RSA system followed soon after. But mathematics alone does not attach names to keys. If a website simply sends you a public key and claims to be your bank, an attacker sitting between you and the bank can send a different key, decrypt what you send, re-encrypt it to the real bank, and read everything while both sides see a working encrypted connection. This man-in-the-middle attack is the problem certificates exist to defeat.
+
+A certificate solves it by adding a trusted third party. A certificate authority, or CA, checks that an applicant controls a domain or is who they claim to be, then signs a statement binding that identity to the applicant public key. Your browser trusts the CA signature, so it can trust the key, so it can trust that the party at the other end, which proves possession of the matching private key during the TLS handshake, is entitled to the name in the address bar. The trust is transitive and delegated, which is both the power and the risk of the design: any trusted CA can, in principle, vouch for any name.
+
+<KeyIdea title="The central idea">
+A certificate is a signed binding between an identity and a public key. PKI is the surrounding system of authorities, validation rules, revocation and audit that makes those bindings trustworthy enough to rely on between strangers.
+</KeyIdea>
+
+## Anatomy of a certificate
+
+Almost all certificates on the public internet follow X.509, a standard first published in 1988 and profiled for internet use in RFC 5280. A certificate contains the subject, the identity being certified; the issuer, the CA that signed it; a serial number unique for that issuer; a validity period with start and end dates; the subject public key and the algorithm it belongs to; and extensions that refine what the certificate may be used for. The whole structure is then signed with the issuer private key, so altering any field invalidates the signature.
+
+The extensions do much of the real work. Subject alternative names list the DNS names the certificate is valid for, and modern browsers check the hostname against this list rather than the older common name field. Key usage and extended key usage restrict purposes, so a certificate issued for TLS server authentication cannot legitimately be used to sign code or email. Basic constraints state whether the subject is itself a CA and, if so, how many levels of certificates may sit below it. Authority information access points to where revocation status can be checked, and certificate policies identify the rules under which the certificate was issued. A security engineer in Singapore reviewing a misissued certificate, or an auditor in Amsterdam sampling issuance records, reads exactly these fields to decide whether the CA followed its own stated practices.
+
+## Roots, intermediates and the chain of trust
+
+Trust begins with root certificates, self-signed certificates whose public keys are shipped inside browsers, operating systems and other trust stores. Being in those stores is the whole ballgame: a root is trusted not because its signature proves anything, since it signed itself, but because the vendor of the trust store decided, after audits and policy review, to include it. Root private keys are therefore treated like crown jewels, typically kept offline in hardware security modules, in controlled facilities, used only in scheduled ceremonies to sign intermediate certificates, with multiple people required to authorise each use.
+
+Day-to-day issuance is delegated to intermediate CAs, whose certificates are signed by a root or by another intermediate. A website presents its own leaf certificate plus the intermediates needed to connect it to a root, forming a chain. The browser verifies each signature, checks validity dates and permitted uses at every level, confirms the leaf names the site being visited, and checks revocation status where applicable. If every link holds and the chain ends at a trusted root, the connection proceeds. Intermediates limit blast radius: if an intermediate is compromised or misbehaves, it can be revoked without disturbing the root or the rest of the hierarchy, and different intermediates can be dedicated to different products or customer types, sometimes with name constraints limiting which domains they may certify at all.
+
+<StepList steps={[{title: 'Generate keys', body: 'The applicant creates a key pair, keeping the private key secret, ideally in protected storage.'}, {title: 'Request', body: 'A certificate signing request carries the public key and requested names to the authority.'}, {title: 'Validate', body: 'The CA checks control of the domain or the identity of the organisation, per its published practices.'}, {title: 'Issue', body: 'The CA signs the certificate with an intermediate key and returns it with the chain.'}, {title: 'Verify', body: 'Clients build the chain to a trusted root and check names, dates, uses and revocation.'}]} />
+
+## Validation levels: what was actually checked
+
+Not all certificates assert the same thing. Domain-validated certificates, DV, prove only that the applicant controlled the domain at issuance time, typically by placing a token in DNS or on a web server. They are automated, fast and usually free, and they are entirely sufficient for encrypting traffic to that domain. Organisation-validated certificates, OV, additionally verify that a named organisation exists and requested the certificate. Extended validation, EV, applies the most rigorous identity checks defined by the CA/Browser Forum, the industry body whose Baseline Requirements govern publicly trusted CAs. Browsers once gave EV certificates special address-bar treatment, but that visual distinction was largely removed after research showed users did not understand or benefit from it as hoped, so today the practical difference is mostly in the paperwork rather than the padlock.
+
+This distinction matters because a common misunderstanding treats any certificate as a statement that a site is honest. It is not. A DV certificate for a lookalike phishing domain can be perfectly valid: the attacker really does control that domain, and the connection to it really is encrypted. PKI authenticates names and keys, not intentions. Judging whether a correctly identified party deserves your password remains, stubbornly, a human and organisational problem.
+
+<Callout title="Encrypted does not mean trustworthy" tone="orange">
+A padlock means the connection is encrypted to whoever controls the domain in the address bar. It says nothing about whether that operator is honest. Check the name itself, especially on pages asking for credentials or payment.
+</Callout>
+
+## Revocation: taking trust back
+
+Certificates expire, but sometimes trust must end early: a private key is stolen, a domain changes hands, a CA discovers it misissued a certificate. Revocation is the mechanism for declaring a certificate invalid before its expiry date, and it has historically been the weakest part of PKI. The original approach, certificate revocation lists, had CAs periodically publish signed lists of revoked serial numbers, which clients were supposed to download and check; lists grew large and clients often skipped checking when downloads failed, preferring availability over security. The Online Certificate Status Protocol, OCSP, specified in RFC 6960, lets a client ask the CA about one certificate and get a signed answer, but it adds latency, reveals browsing destinations to the CA, and suffers the same soft-fail temptation when the responder is unreachable.
+
+The modern compromise is OCSP stapling, where the server periodically fetches its own signed OCSP response and attaches it to the TLS handshake, so the client gets fresh status with no extra request and no privacy leak. Combined with must-staple extensions, which tell clients to reject the certificate if no stapled response is present, this closes the soft-fail hole for sites that opt in. Browsers also maintain their own pushed revocation sets for high-risk certificates. The broader trend is toward shorter certificate lifetimes, which shrink the window in which revocation matters at all: the CA/Browser Forum has been steadily reducing maximum validity for public TLS certificates, pushing the ecosystem toward automation, because nobody can manually renew certificates that live for weeks across thousands of servers.
+
+## Transparency and accountability
+
+A system where any trusted CA can certify any name needs a way to catch misissuance, because prevention alone has failed in public. The Dutch CA DigiNotar was compromised in 2011 and fraudulent certificates were used to intercept traffic; the company went bankrupt and its roots were removed from trust stores. Other CAs have been distrusted after repeated misissuance and inadequate controls. The structural answer was Certificate Transparency, CT, specified in RFC 6962 in 2013 and now required by major browsers for publicly trusted certificates. Every issued certificate must be submitted to public, append-only logs, which return signed timestamps that browsers check. Domain owners and researchers monitor the logs, so a certificate for a bank domain issued by an unexpected CA becomes visible to the world within hours rather than remaining a silent capability.
+
+Transparency is reinforced by other checks. Certification Authority Authorization records, CAA, defined in RFC 8659, let a domain owner publish in DNS which CAs are permitted to issue for the domain, and CAs must check before issuing. Root programs run by Mozilla, Apple, Microsoft and Google set inclusion policies, require regular audits against standards such as WebTrust or ETSI criteria, and can and do remove roots that break the rules. The result is not a system that cannot fail, but one where failure is detectable, attributable and punishable, which in security engineering is often the achievable goal.
+
+<KeyIdea title="Trust, but verify in public">
+Certificate Transparency changed the CA model from silent trust to public accountability. Misissuance may still happen, but it can no longer hide, and that visibility is what keeps hundreds of authorities honest.
+</KeyIdea>
+
+## Automation changed everything
+
+For years certificates were expensive, manual and renewed annually by calendar reminder, which made expiry outages a rite of passage for operations teams. The arrival of free automated issuance, most prominently Let’s Encrypt, which entered public beta in 2015, together with the ACME protocol standardised as RFC 8555, turned certificates into a commodity renewed by software. A server proves domain control automatically, receives a short-lived certificate, and renews it long before expiry without human involvement. Encryption became the default for the web rather than a paid extra, and the operational discipline shifted from remembering dates to monitoring automation. The same pattern now extends inside organisations, where internal CAs issue certificates to services, devices and workloads, and mutual TLS, where both sides present certificates, authenticates service-to-service traffic in modern architectures.
+
+## PKI beyond websites
+
+TLS for websites is the most visible use, but PKI underpins much more. Code signing certificates let operating systems verify that software really came from its publisher and was not altered, which is why a compromised signing key is such a serious incident. S/MIME certificates sign and encrypt email. Smart cards and national electronic identity schemes, including qualified certificates under the European eIDAS framework, bind keys to people for legally recognised signatures. Enterprises run private PKI for Wi-Fi authentication, VPN access, device identity and internal services, with their own roots distributed to managed devices; the design questions are the same as the public web, only the trust store is under local control. A hospital network in Toronto authenticating medical devices, a factory in Stuttgart identifying machines on a production line, and a bank in São Paulo signing transaction messages are all running variations of the same pattern: enrol an identity, issue a certificate, verify chains, handle renewal and revocation.
+
+<PullQuote cite="What PKI really provides">
+PKI does not make strangers trustworthy. It makes identities checkable, misbehaviour visible and trust revocable, which is enough to build secure communication on top of.
+</PullQuote>
+
+<CompareTable head={['Element', 'Role', 'Failure it prevents']} rows={[['Root CA', 'Trust anchor shipped in trust stores, kept offline', 'Unauthorised authorities entering the system'], ['Intermediate CA', 'Issues leaf certificates day to day', 'Root exposure and unlimited blast radius'], ['Leaf certificate', 'Binds a name to a public key', 'Man-in-the-middle impersonation'], ['Revocation', 'Declares a certificate invalid early', 'Continued use of stolen keys'], ['Transparency logs', 'Public record of every issued certificate', 'Silent misissuance going undetected']]} />
+
+## Running PKI well, and its limits
+
+Operating PKI well is mostly unglamorous discipline. Protect private keys as the assets they are, with hardware modules for CA keys and restricted, monitored access for server keys. Automate issuance and renewal everywhere, alert on failures well before expiry, and keep an inventory of every certificate you depend on, because the certificate that causes an outage is always the one nobody remembered. Choose validation appropriate to the purpose, monitor transparency logs for your domains, publish CAA records, and rehearse replacing a CA or an intermediate before you must do it under pressure. For private PKI, decide who may enrol which identities, and treat that enrolment process, not the cryptography, as the security boundary, because a CA will faithfully certify whatever its validation process approves.
+
+The limits deserve equal honesty. PKI authenticates names, not virtue. Its security depends on the weakest trusted CA, mitigated but not eliminated by transparency and audits. Revocation remains imperfect, usability of personal certificates remains poor, and key loss still means identity loss in many designs. Alternatives and complements exist, from DANE, which binds certificates to DNS records protected by DNSSEC, to key transparency systems and short-lived credentials that reduce reliance on revocation, but the installed base and the audit ecosystem keep X.509 PKI at the centre of internet trust. It endures because it solves the actual problem, naming keys for strangers, with a governance model the world can operate. The padlock is small; the machinery of authorities, logs, audits and automation behind it is one of the largest trust systems ever built, and understanding it is understanding why the modern web can be both open to everyone and, most of the time, safe to use.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [QR Code Generator](https://meridianparagon.com/qr-code-generator) — create QR codes for links, text and contact details.
+- [QR Code Scanner](https://meridianparagon.com/qr-code-scanner) — scan and decode QR codes from images.
+- [Barcode Generator](https://meridianparagon.com/barcode-generator) — generate barcodes for products and inventory.
+- [Signature Maker](https://meridianparagon.com/signature-maker) — create a digital signature image for documents.
+- [Sign PDF](https://meridianparagon.com/sign-pdf) — add your signature to PDF documents online.
+</ToolBox>
+
+## Sources and further reading
+
+- Whitfield Diffie and Martin Hellman, New Directions in Cryptography, IEEE Transactions on Information Theory, 1976.
+- ITU-T Recommendation X.509, The Directory: Public-Key and Attribute Certificate Frameworks.
+- RFC 5280, Internet X.509 Public Key Infrastructure Certificate and CRL Profile, IETF, 2008.
+- RFC 6960, X.509 Internet Public Key Infrastructure Online Certificate Status Protocol, IETF, 2013.
+- RFC 6962, Certificate Transparency, IETF, 2013.
+- RFC 8555, Automatic Certificate Management Environment, IETF, 2019.
+- RFC 8659, DNS Certification Authority Authorization, IETF, 2019.
+- CA/Browser Forum, Baseline Requirements for the Issuance and Management of Publicly-Trusted Certificates.
+- Mozilla Root Store Policy and CA incident reports.
+

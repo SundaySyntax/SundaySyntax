@@ -1,0 +1,112 @@
+import { Callout } from '@/components/Callout';
+import { KeyIdea, StatRow, StepList, PullQuote, CompareTable, ToolBox } from '@/components/mdx';
+
+# Graph Algorithms Explained: Shortest Paths, Spanning Trees and Networks
+
+A delivery rider in Bangkok choosing the fastest route through traffic, an engineer in Oslo planning the cheapest set of cables to connect offshore platforms, and a researcher in Toronto tracing how a rumour spreads through a social network are, underneath the surface, solving the same kind of problem. Each situation is a network of things connected by links, and each question asks something about the structure of that network: the best route, the cheapest connection, the reachable set, the influential centre. In computer science that structure is called a graph, and graph algorithms are the tools for answering such questions efficiently, even when the network has millions of nodes.
+
+Graphs are among the most useful abstractions in computing precisely because so many real systems are networks in disguise. Road maps, airline routes, computer networks, power grids, chemical molecules, dependency charts for software builds, family trees, web pages linked by hyperlinks and friendships on social platforms all become graphs the moment you name the entities and the connections. This article explains the core vocabulary, how graphs are stored, the fundamental traversals, and the classic algorithms for shortest paths and minimum spanning trees, with the reasoning that makes each one correct and the conditions under which each one fails.
+
+<StatRow stats={[{value: '1736', label: 'year Euler solved the Königsberg bridges problem'}, {value: '1956', label: 'year Kruskal published his spanning-tree algorithm'}, {value: '1959', label: 'year Dijkstra published his shortest-path algorithm'}, {value: '1968', label: 'year A* search was described by Hart, Nilsson and Raphael'}]} />
+
+## What a graph is
+
+A graph consists of vertices, also called nodes, and edges connecting pairs of vertices. In a road network the vertices are junctions and the edges are roads. In a social network the vertices are people and the edges are relationships. Two choices shape everything that follows. First, edges may be directed, meaning they go one way, as with a one-way street or a follow relationship, or undirected, meaning they go both ways, as with a friendship or a two-way road. Second, edges may carry weights, numbers representing distance, time, cost, capacity or strength, or they may be unweighted, where every edge counts the same.
+
+A path is a sequence of edges from one vertex to another, and its cost is the sum of its edge weights. A cycle is a path that returns to its start. A graph with no cycles is a forest, and a connected forest is a tree, which is why family trees and file-system hierarchies are special cases of graphs. A graph is connected, in the undirected sense, when every vertex can reach every other; in directed graphs the stronger notion of strong connectivity requires reachability in both directions. The degree of a vertex is how many edges touch it, a simple number that already says a lot: in an airline network, high-degree vertices are hubs, and in a web graph, high in-degree pages are the ones many other pages point to.
+
+The subject began, famously, with Leonhard Euler and the seven bridges of Königsberg in 1736. Asked whether a walker could cross each bridge exactly once, Euler modelled land masses as vertices and bridges as edges and proved the walk impossible from the degrees of the vertices alone. That move, discarding geography and keeping only connections, is still the essence of graph thinking.
+
+<KeyIdea title="The central idea">
+A graph keeps only entities and connections, discarding everything else. Once a problem is expressed that way, centuries of algorithms for routes, reachability, cycles and cheapest connections become available to solve it.
+</KeyIdea>
+
+## Storing a graph: adjacency lists and matrices
+
+Algorithms need a representation, and the two standard choices trade space against speed. An adjacency matrix is a table with a row and column per vertex, recording whether an edge exists, and its weight if so. Checking whether two vertices are directly connected is instant, but the table needs space proportional to the square of the vertex count, which is wasteful when most pairs are not connected, as in almost every real network. A social network with a million users would need a trillion entries, nearly all empty.
+
+An adjacency list instead stores, for each vertex, the list of its neighbours. Total space is proportional to the number of vertices plus the number of edges, which suits sparse real-world graphs, and iterating over a vertex's neighbours, the operation nearly every algorithm performs constantly, is efficient. Checking for one specific edge is slower, since the list may need scanning, but that is rarely the bottleneck. Most practical implementations use adjacency lists, often with hash maps from vertex identifiers to neighbour lists, and reach for matrices only when the graph is dense or when an algorithm, such as some all-pairs shortest-path methods, naturally works on a table.
+
+## Traversal: breadth-first and depth-first search
+
+Before optimising routes, we need to explore. The two fundamental traversals visit every reachable vertex, differing in order. Breadth-first search, BFS, explores in widening rings from the start, using a queue: first the start, then all its neighbours, then their neighbours, and so on. Because it expands by distance in edges, BFS finds shortest paths in unweighted graphs, where each edge counts as one step. It is how a messaging app might find the fewest hops between two people, or how a crawler discovers pages level by level from a seed.
+
+Depth-first search, DFS, plunges along one path as far as it can before backtracking, using a stack or recursion. It is natural for detecting cycles, for exploring mazes, for ordering tasks by dependency, and for analysing the structure of directed graphs. Both traversals run in time proportional to vertices plus edges, because each vertex is processed once and each edge examined a bounded number of times, provided visited vertices are marked so the search does not loop forever. That linear efficiency is the baseline every fancier algorithm tries to preserve.
+
+<StepList steps={[{title: 'Start and mark', body: 'Place the start vertex in a queue for BFS or a stack for DFS, and mark it visited.'}, {title: 'Take the next vertex', body: 'Remove the front of the queue, or the top of the stack, and process that vertex.'}, {title: 'Expand to neighbours', body: 'Add every unvisited neighbour, mark it visited, and record how it was reached.'}, {title: 'Repeat until empty', body: 'Continue until no vertices remain; everything reachable from the start has been visited.'}, {title: 'Reconstruct paths', body: 'Follow the recorded predecessors backwards to recover routes found by the search.'}]} />
+
+## Shortest paths with weights: Dijkstra's algorithm
+
+When edges have non-negative weights, such as distances or travel times, BFS no longer suffices, because the path with fewest edges may not be the cheapest. Edsger Dijkstra's algorithm, published in 1959, solves this single-source shortest-path problem with an elegant greedy strategy. It maintains, for each vertex, the best distance known so far, starting with zero at the source and infinity elsewhere. Repeatedly, it selects the unvisited vertex with the smallest known distance and finalises it, because any alternative route to that vertex would have to leave the finalised region through a vertex at least as far away, and non-negative weights mean it cannot come back cheaper. It then relaxes that vertex's outgoing edges: if going through this vertex improves a neighbour's known distance, the neighbour's record is updated.
+
+Relaxation is the heartbeat of almost every shortest-path algorithm. It simply says that a path is only as good as the best route found so far, and any improvement should be recorded and propagated. With a priority queue to repeatedly extract the smallest-distance vertex, Dijkstra's algorithm runs in time roughly proportional to edges times the logarithm of vertices, fast enough for continental road networks with suitable engineering. A navigation service routing a driver across Germany, or a logistics firm in Rotterdam planning container movements between ports, is using descendants of this idea, often with precomputation layered on top.
+
+<Callout title="The non-negative rule" tone="orange">
+Dijkstra's algorithm is correct only when edge weights are non-negative. A single negative edge can invalidate a finalised distance, because a cheaper route might appear later through that edge. Negative weights demand a different algorithm.
+</Callout>
+
+## Negative weights and all pairs: Bellman-Ford and Floyd-Warshall
+
+Sometimes weights can be negative: currency exchange, where a cycle might gain value; energy systems with regeneration; or scheduling problems recast as paths. The Bellman-Ford algorithm handles negative edges by relaxing every edge repeatedly, up to one fewer times than there are vertices, because a shortest simple path can contain at most that many edges. If distances still improve after that, a negative cycle is reachable, and shortest paths are undefined, since looping the cycle reduces cost without limit. Detecting that condition is itself valuable, for example in spotting arbitrage opportunities or modelling errors. The price is speed: Bellman-Ford is far slower than Dijkstra, so it is used when its extra generality is genuinely needed.
+
+A different question asks for shortest paths between every pair of vertices, as an airline might want for its whole route network or a city for all its districts. The Floyd-Warshall algorithm answers it with dynamic programming, considering intermediate vertices one at a time and asking, for each pair, whether routing through that intermediate vertex improves the current best. Its triple loop makes it cubic in the vertex count, so it suits hundreds or a few thousand vertices, not millions, but its simplicity and its handling of negative edges without negative cycles make it a staple. Johnson's algorithm combines Bellman-Ford reweighting with repeated Dijkstra runs for sparse graphs, a nice example of composing algorithms rather than choosing between them.
+
+## A* search: guiding the search with a heuristic
+
+Dijkstra explores outward in all directions, which is wasteful when you know roughly where the goal is. A* search, described in 1968 by Peter Hart, Nils Nilsson and Bertram Raphael, adds a heuristic estimate of the remaining distance to the goal and prioritises vertices by distance travelled plus estimated distance remaining. On a map, straight-line distance to the destination is a natural heuristic, and it focuses exploration toward the goal, often examining far fewer vertices. The guarantee is preserved when the heuristic is admissible, meaning it never overestimates the true remaining cost; straight-line distance satisfies this for road travel, since no road is shorter than the crow flies.
+
+A* is the workhorse of game pathfinding, robotics and many routing systems. Its lesson generalises beyond graphs: a good, honest estimate of the future can prune enormous search spaces without sacrificing optimality, while an overconfident estimate buys speed at the price of possibly suboptimal answers, a trade-off that weighted variants of A* make deliberately when a good-enough route quickly beats a perfect route slowly.
+
+<PullQuote cite="A useful way to think about shortest paths">
+BFS counts steps, Dijkstra weighs costs, Bellman-Ford tolerates negative edges, and A* adds a sense of direction. The right choice depends on the weights and on what you know about the goal.
+</PullQuote>
+
+<CompareTable head={['Algorithm', 'Weights allowed', 'Answers', 'Typical use']} rows={[['Breadth-first search', 'Unweighted', 'Shortest path in edges', 'Fewest hops, level-order exploration'], ['Dijkstra', 'Non-negative', 'Shortest paths from one source', 'Road routing, network latency'], ['Bellman-Ford', 'Negative allowed', 'Shortest paths, negative-cycle detection', 'Currency and energy models'], ['Floyd-Warshall', 'Negative, no negative cycles', 'Shortest paths between all pairs', 'Small dense networks, reachability'], ['A* search', 'Non-negative, with heuristic', 'Shortest path to one goal', 'Games, robotics, guided routing']]} />
+
+## Minimum spanning trees: connecting everything cheaply
+
+A different classic problem asks not for routes but for connection. Given a network where building each link has a cost, what is the cheapest set of links that connects every vertex? The answer is a minimum spanning tree: a tree, so it has no cycles and exactly one fewer edge than vertices, spanning all vertices with minimum total weight. A power utility connecting towns in rural Kenya, a telecom operator linking cell towers, or a data-centre architect cabling racks all face versions of this problem, where every extra link costs money but disconnection is unacceptable.
+
+Two greedy algorithms solve it, and both are correct for a subtle reason. Kruskal's algorithm, published by Joseph Kruskal in 1956, sorts all edges by weight and adds each edge if it connects two different components, skipping edges that would form a cycle. A data structure called union-find, or disjoint-set union, tracks components almost for free, making Kruskal fast and simple, especially when edges are already sorted or the graph is sparse. Prim's algorithm, published by Robert Prim in 1957 and earlier by Vojtěch Jarník in 1930, grows a single tree from a starting vertex, repeatedly adding the cheapest edge from the tree to outside it, using a priority queue much like Dijkstra. The two algorithms can produce different trees when equal weights allow choices, but the minimum total weight is the same.
+
+Their correctness rests on the cut property: for any division of vertices into two sets, the cheapest edge crossing that division belongs to some minimum spanning tree. Kruskal and Prim each repeatedly claim such an edge, so greed is safe here, unlike in many optimisation problems where local choices ruin global outcomes. Recognising when greed is provably safe is one of the deep skills graph algorithms teach.
+
+<KeyIdea title="Why greedy works here">
+For spanning trees, the cheapest edge across any cut is always safe to take. Kruskal and Prim are two ways of repeatedly taking safe edges, which is why a locally cheapest choice yields a globally cheapest network.
+</KeyIdea>
+
+## Ordering, dependencies and strongly connected components
+
+Directed graphs model precedence: this task before that one, this software package depends on that library, this course requires that prerequisite. A topological ordering lists vertices so every edge points forward in the list, which is exactly a valid schedule. It exists precisely when the directed graph has no cycles, a directed acyclic graph or DAG, and it can be found by DFS finishing times or by repeatedly removing vertices with no incoming edges. Build systems, spreadsheet recalculation and university course planning all rely on it. A software engineer in Bangalore whose build fails with a circular dependency error is meeting the absence of a topological order in everyday form.
+
+When cycles do exist, strongly connected components group vertices that can all reach each other. Collapsing each component into a single supernode yields a DAG, which restores order at a coarser level. Algorithms by Kosaraju and by Tarjan find these components in linear time. They matter in compiler analysis, in understanding web structure, where the giant strongly connected core of the web graph is a classic finding, and in any system where mutual reachability means mutual dependence. Related ideas include bipartite graphs, where vertices split into two sets with edges only between sets, which model matching problems such as assigning workers to shifts or students to projects, solved by matching algorithms that generalise the traversal ideas above.
+
+## Graphs in the wild
+
+The applications repay a moment's survey. Search engines modelled the web as a graph and used link structure, through algorithms such as PageRank, to estimate importance, on the principle that a page pointed to by important pages is itself important. Social platforms analyse communities, influence and shortest paths between people. Recommendation systems treat users and items as a bipartite graph. Biology uses graphs for protein interactions and metabolic pathways. Transport planners model whole cities, and network engineers model the internet itself, where routing protocols continually compute shortest paths under changing conditions, and where a woman network architect in Singapore rerouting traffic around a failed undersea cable is, in effect, supervising a graph algorithm running at planetary scale.
+
+Scale changes the engineering, not the ideas. Graphs with billions of edges need distributed computation, streaming algorithms, or sampling, and dynamic graphs, where edges appear and vanish, need algorithms that update answers rather than recomputing them. Yet the vocabulary of vertices, edges, paths, components and trees, and the core algorithms in this article, remain the foundation on which those systems are built.
+
+## Choosing the right algorithm
+
+Practical work begins with questions about the graph. Is it directed or undirected? Weighted or unweighted, and can weights be negative? Do you need one route, routes from one source, or all pairs? Is the goal connection, ordering, reachability or community structure? How large and how dense is the graph, and how often does it change? The answers narrow the choice quickly: BFS for unweighted hops, Dijkstra for non-negative costs, Bellman-Ford when negatives appear, A* when a goal and a good heuristic exist, Kruskal or Prim for cheapest connection, topological sort for dependencies.
+
+Just as important is verifying the model. Many graph bugs are modelling bugs: an edge that should be directed treated as undirected, a weight that can silently become negative, a disconnected component nobody considered, or a path that is shortest in distance but absurd in time. Drawing a small example, testing on a graph with a cycle, a disconnected vertex and equal-weight alternatives, and checking the answer by hand catches more errors than staring at code. Graphs reward that care, because once the model is right, the algorithms are among the most reliable tools in computer science: exact, fast and proven. From Euler's bridges to a phone finding its way through an unfamiliar city, the same idea, keep the connections and reason about them, continues to carry an extraordinary share of the modern world.
+
+<ToolBox title="Try it yourself with free MeridianParagon tools">
+- [Length Converter](https://meridianparagon.com/length-converter) — convert route distances between kilometres, miles and other units.
+- [Area Converter](https://meridianparagon.com/area-converter) — convert the area a network covers between square units.
+- [Fuel Efficiency Converter](https://meridianparagon.com/fuel-efficiency-converter) — compare vehicle efficiency when costing a delivery route.
+- [Running Pace Calculator](https://meridianparagon.com/running-pace-calculator) — work out pace and time over a planned running route.
+- [Time Calculator](https://meridianparagon.com/time-calculator) — add travel times along the legs of a journey.
+</ToolBox>
+
+## Sources and further reading
+
+- Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest and Clifford Stein, Introduction to Algorithms, MIT Press.
+- Robert Sedgewick and Kevin Wayne, Algorithms, Addison-Wesley.
+- Edsger W. Dijkstra, A Note on Two Problems in Connexion with Graphs, Numerische Mathematik, 1959.
+- Joseph B. Kruskal, On the Shortest Spanning Subtree of a Graph and the Traveling Salesman Problem, Proceedings of the American Mathematical Society, 1956.
+- Peter E. Hart, Nils J. Nilsson and Bertram Raphael, A Formal Basis for the Heuristic Determination of Minimum Cost Paths, IEEE Transactions on Systems Science and Cybernetics, 1968.
+- Jon Kleinberg and Éva Tardos, Algorithm Design, Pearson.
+- Steven S. Skiena, The Algorithm Design Manual, Springer.

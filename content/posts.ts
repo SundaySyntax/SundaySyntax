@@ -22,6 +22,12 @@ import SortingAlgorithmsExplained from './posts/sorting-algorithms-explained.mdx
 import HowPasswordsAreStored from './posts/how-passwords-are-stored.mdx';
 import HowLargeLanguageModelsWork from './posts/how-large-language-models-work.mdx';
 import HowFileSystemsWork from './posts/how-file-systems-work.mdx';
+import HowDnsWorksInDepth from './posts/how-dns-works-in-depth.mdx';
+import GraphAlgorithmsExplained from './posts/graph-algorithms-explained.mdx';
+import HowVirtualMemoryWorks from './posts/how-virtual-memory-works.mdx';
+import PublicKeyInfrastructureExplained from './posts/public-key-infrastructure-explained.mdx';
+import HowRecommendationSystemsWork from './posts/how-recommendation-systems-work.mdx';
+import HowProgrammingLanguagesWork from './posts/how-programming-languages-work.mdx';
 
 export type Category = 'Foundations' | 'Algorithms' | 'Systems' | 'Internet' | 'Data & AI' | 'Security';
 
@@ -234,6 +240,54 @@ export const posts: Post[] = [
     description: 'Blocks, inodes, journals and TRIM — where your files actually live and why deletion is not erasure.',
     category: 'Foundations', date: '2027-01-08', readTime: 14, author: 'Sunday Syntax Editors',
     authorInitials: 'SS', image: '/images/how-file-systems-work.jpg', popular: 90, Content: HowFileSystemsWork,
+  },
+  {
+    slug: 'how-dns-works-in-depth',
+    tags: ['dns', 'resolvers', 'records', 'dnssec'],
+    title: 'How DNS Works in Depth: Records, Resolvers and the Phone Book of the Internet',
+    description: 'Records, resolvers, caching and DNSSEC — the distributed phone book that turns names into addresses.',
+    category: 'Internet', date: '2027-01-09', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-dns-works-in-depth.jpg', popular: 93, Content: HowDnsWorksInDepth,
+  },
+  {
+    slug: 'graph-algorithms-explained',
+    tags: ['graphs', 'dijkstra', 'networks', 'spanning trees'],
+    title: 'Graph Algorithms Explained: Shortest Paths, Spanning Trees and Networks',
+    description: 'Dijkstra, A*, spanning trees and topological sort — algorithms for a world made of connections.',
+    category: 'Algorithms', date: '2027-01-10', readTime: 14, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/graph-algorithms-explained.jpg', popular: 92, Content: GraphAlgorithmsExplained,
+  },
+  {
+    slug: 'how-virtual-memory-works',
+    tags: ['virtual memory', 'paging', 'ram', 'operating systems'],
+    title: 'How Virtual Memory Works: Pages, Swapping and the Illusion of Infinite RAM',
+    description: 'Pages, page tables, swapping and thrashing — how every program gets its own private memory.',
+    category: 'Systems', date: '2027-01-11', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-virtual-memory-works.jpg', popular: 91, Content: HowVirtualMemoryWorks,
+  },
+  {
+    slug: 'public-key-infrastructure-explained',
+    tags: ['pki', 'certificates', 'tls', 'trust'],
+    title: 'Public Key Infrastructure Explained: Certificates, Authorities and the Chain of Trust',
+    description: 'Certificates, certificate authorities and revocation — how browsers decide whom to trust.',
+    category: 'Security', date: '2027-01-12', readTime: 13, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/public-key-infrastructure-explained.jpg', popular: 94, Content: PublicKeyInfrastructureExplained,
+  },
+  {
+    slug: 'how-recommendation-systems-work',
+    tags: ['recommendations', 'machine learning', 'feeds', 'personalisation'],
+    title: 'How Recommendation Systems Work: Collaborative Filtering and the Feed That Knows You',
+    description: 'Collaborative filtering, embeddings and feedback loops — why your feed feels personal.',
+    category: 'Data & AI', date: '2027-01-13', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-recommendation-systems-work.jpg', popular: 97, Content: HowRecommendationSystemsWork,
+  },
+  {
+    slug: 'how-programming-languages-work',
+    tags: ['programming languages', 'syntax', 'semantics', 'types'],
+    title: 'How Programming Languages Work: Syntax, Semantics and Why There Are Thousands',
+    description: 'Syntax, semantics, types and runtimes — why thousands of languages exist and what they share.',
+    category: 'Foundations', date: '2027-01-14', readTime: 15, author: 'Sunday Syntax Editors',
+    authorInitials: 'SS', image: '/images/how-programming-languages-work.jpg', popular: 95, Content: HowProgrammingLanguagesWork,
   },
 ];
 
